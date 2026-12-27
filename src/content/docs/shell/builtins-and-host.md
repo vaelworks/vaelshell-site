@@ -90,10 +90,25 @@ modules; they do not enumerate every package installed on disk.
 | `IS_LOGIN`, `IS_INTERACTIVE` | Session mode flags (`$IS_INTERACTIVE` mirrors `IS_INTERACTIVE`) |
 | `version.SEMVER`, `version.MAJOR`, `version.MINOR`, `version.PATCH` | Engine version data |
 | `prompt` | Writable prompt format string |
+| `rprompt` | Writable right-aligned prompt, rendered on the prompt line in raw TTY mode (default `""`) |
+| `transient_prompt` | Writable prompt the submitted line is rewritten with before execution in raw TTY mode (default `""`) |
 
 ```vsh
 println "$host.OS $host.ARCH ($host.version.SEMVER)"
 $host.prompt = "project> "
+$host.rprompt = "…"
+$host.transient_prompt = "project> "
 ```
+
+## Interactive input and history
+
+`readline`, `history`, `prompt-string`, `prompt-choice`, and `prompt-secret` back interactive
+functions (see [History and Prompts](history-and-prompts) for the full REPL editing model:
+bracketed paste, inline history autosuggestions accepted with Right/Ctrl-E, `NO_COLOR`-aware live
+syntax highlighting, the interactive Tab completion menu, and word navigation with
+Ctrl-Left/Right, Alt-B/F, and Ctrl-W/U/K). History is stored as structured JSONL
+(`{ cmd, cwd, exit_code, duration_ms }`, multi-line safe, with legacy plain-text read
+compatibility); `history --cwd`, `history --ok`, and `history --as-records` filter the entries,
+Up/Down history search is prefix-filtered, and Ctrl-R performs reverse incremental search.
 
 See [Profiles and .vshrc](profiles-and-vshrc) for path resolution and startup behavior.

@@ -36,7 +36,7 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--clean` | Shorthand for `--no-rc --no-profile`. `VSH_CLEAN=1` is equivalent to `--clean`. |
 | `--noninteractive`, `--non-interactive` | Never prompt: forces non-interactive mode (`$IS_INTERACTIVE` / `$host.IS_INTERACTIVE` false) and skips untrusted directory `.vshrc` files even on a TTY. |
 | `--allow-dir-rc` | Load directory `.vshrc` files without trust for this run. |
-| `--error-format=json` (or `--error-format json`) | Machine-readable diagnostics: lex/parse/check/runtime failures print one JSON object (`kind`/`code`/`line`/`col`/`message`/`trace`) to stderr. |
+| `--error-format=json` (or `--error-format json`) | Machine-readable diagnostics: lex/parse/check/runtime failures print one JSON object (`kind`/`code`/`line`/`col`/`message`/`trace`) to stderr; for runtime errors the `trace` array holds the innermost-first call-stack frames. |
 | `--readonly-fs` | Sandbox: block writes, output redirections, mutating commands (`mkdir`/`rm`/`cp`/`mv`/`touch`/`tee`/`ln`/`rmdir`), and `vsh pkg` mutations. |
 | `--allow-dir <dir>` (repeatable) | Sandbox: confine reads/writes/`source` to paths inside `<dir>`. |
 | `--no-exec` | Sandbox: block external OS command execution (in-process builtins are unaffected). |
@@ -53,6 +53,8 @@ Scripts and `-c` do not load the global profile or interactive rc by default. Di
 ## AI agent ergonomics: JSON output & sandboxing
 
 Agents and tooling should prefer structured surfaces over scraping human text. Human text errors print the offending source line with a **caret** (`^`) under the error column and, for unknown commands/functions, **Did you mean** suggestions (up to three close matches, edit distance ≤ 2); both are suppressed under `--error-format=json`.
+
+Runtime errors raised inside user functions, closures, or `source`/`import` loads carry a call stack: `$err.trace` is innermost-first (`"at fn <name> (<file>:<line>)"` frames, plus a top-level `"<file>:<line>"` frame outside any function — see [Control Flow](/reference/control-flow/)). In text mode the CLI prints each frame indented under the error message (`  at fn …`); with `--error-format=json` the same frames appear in the `"trace"` array of the JSON object (empty for lex/parse/check errors).
 
 ```sh
 vsh check --json src/app.vsh          # {"ok":false,"file":"...","errors":[{"kind","line","col","message"}]} — all errors, exit 0/2

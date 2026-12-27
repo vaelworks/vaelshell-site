@@ -9,8 +9,10 @@
     { "include": "#comments" },
     { "include": "#attributes" },
     { "include": "#declarations" },
+    { "include": "#heredocs" },
     { "include": "#strings" },
     { "include": "#builtin-prefix" },
+    { "include": "#module-paths" },
     { "include": "#keywords" },
     { "include": "#constants" },
     { "include": "#types" },
@@ -64,6 +66,54 @@
         }
       ]
     },
+    "heredocs": {
+      "patterns": [
+        {
+          "name": "string.unquoted.heredoc.vsh",
+          "begin": "<<(-?)'([A-Za-z_][A-Za-z0-9_]*)'",
+          "beginCaptures": {
+            "1": { "name": "keyword.operator.redirect.vsh" },
+            "2": { "name": "entity.name.tag.heredoc.vsh" }
+          },
+          "end": "^[ \\t]*\\2[ \\t]*$",
+          "patterns": [
+            { "include": "#string-escapes" }
+          ]
+        },
+        {
+          "name": "string.unquoted.heredoc.vsh",
+          "begin": "<<(-?)\"([A-Za-z_][A-Za-z0-9_]*)\"",
+          "beginCaptures": {
+            "1": { "name": "keyword.operator.redirect.vsh" },
+            "2": { "name": "entity.name.tag.heredoc.vsh" }
+          },
+          "end": "^[ \\t]*\\2[ \\t]*$",
+          "patterns": [
+            { "include": "#string-escapes" }
+          ]
+        },
+        {
+          "name": "string.unquoted.heredoc.vsh",
+          "begin": "<<(-?)([A-Za-z_][A-Za-z0-9_]*)",
+          "beginCaptures": {
+            "1": { "name": "keyword.operator.redirect.vsh" },
+            "2": { "name": "entity.name.tag.heredoc.vsh" }
+          },
+          "end": "^[ \\t]*\\2[ \\t]*$",
+          "patterns": [
+            { "include": "#string-escapes" },
+            { "include": "#string-interpolation" }
+          ]
+        }
+      ]
+    },
+    "module-paths": {
+      "match": "\\b((?:std|win|linux|darwin)/)([A-Za-z_][A-Za-z0-9_-]*(?:/[A-Za-z_][A-Za-z0-9_-]*)*)(?:@[^\\s]+)?",
+      "captures": {
+        "1": { "name": "support.namespace.module.vsh" },
+        "2": { "name": "entity.name.module.vsh" }
+      }
+    },
     "builtin-prefix": {
       "match": "\\b(builtin)(:)([A-Za-z_][A-Za-z0-9_-]*)",
       "captures": {
@@ -112,7 +162,7 @@
       "patterns": [
         {
           "name": "variable.language.reserved.vsh",
-          "match": "\\$(?:env|host|globals|args|PWD|CWD|LAST_EXIT_CODE|SCRIPT_DIR|SCRIPT_FILE)\\b"
+          "match": "\\$(?:env|host|globals|args|PWD|CWD|LAST_EXIT_CODE|SCRIPT_DIR|SCRIPT_FILE|IS_INTERACTIVE)\\b"
         },
         {
           "name": "variable.other.vsh",
@@ -232,7 +282,7 @@
       "patterns": [
         {
           "name": "keyword.operator.redirect.vsh",
-          "match": "2>&1|1>&2|&>>|&>|2>>|2>|<<<|>>|>|<"
+          "match": "2>&1|1>&2|&>>|&>|2>>|2>|<<<|<<|>>|>|<"
         },
         {
           "name": "keyword.operator.assignment.vsh",

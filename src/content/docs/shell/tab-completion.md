@@ -59,5 +59,17 @@ text per line; JSON mode prints `{ text, description, kind }` records.
 vsh complete 'git ch' --cursor 6 --json
 ```
 
-At a TTY REPL, Tab inserts a sole match. With multiple matches it inserts their longest common
-prefix and lists candidates below the prompt. See [History and Prompts](history-and-prompts).
+At a TTY REPL, Tab opens the interactive completion menu. A single match completes inline; with
+multiple matches the longest common prefix is inserted and a menu of up to 8 candidates opens
+below the prompt line, with the active item reversed and descriptions (from `@help`/`@desc`) in
+dim gray:
+
+| Key | Menu action |
+| --- | --- |
+| Tab / Down | Move to the next candidate |
+| Shift-Tab / Up | Move to the previous candidate |
+| Enter | Insert the selected candidate |
+| Esc | Close the menu (any printable character also closes it) |
+
+Tab stays dedicated to completions: it never accepts an inline history autosuggestion — use
+Right-arrow or Ctrl-E for that (see [History and Prompts](history-and-prompts)).

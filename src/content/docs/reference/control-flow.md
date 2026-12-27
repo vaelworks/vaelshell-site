@@ -97,6 +97,19 @@ try {
 }
 ```
 
+A runtime error raised inside a user function (call-style `f(...)` or command-style `f args`), a
+closure, or a `source`/`import` load carries a real call stack in its `trace`: `$err.trace` inside
+`catch (err) { … }` is the innermost-first list of frame strings — `"at fn <name> (<file>:<line>)"`
+for function frames, plus a top-level `"<file>:<line>"` frame for errors outside any function:
+
+```vsh
+try {
+  inner
+} catch (err) {
+  for frame in $err.trace { println $frame }   // innermost first
+}
+```
+
 Standalone `try` (without `catch`) evaluates to `result[T, error]`. Construct result values directly with `ok(value)` and `fail(error)`:
 
 ```vsh
