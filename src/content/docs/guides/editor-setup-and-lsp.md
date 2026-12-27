@@ -1,15 +1,31 @@
 ---
 title: Editor Setup and LSP
-description: Connect VS Code and forks, Fresh, TTT, GNU Nano, Neovim, and Zed to vsh lsp and reuse the TextMate grammar.
+description: Connect VS Code and forks, Fresh, TTT, GNU Nano, Neovim, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, and Emacs to vsh lsp — including the standalone Tree-sitter, Sublime-syntax, and TextMate grammars.
 ---
 
 # Configure editor support
 
-The language server is the `vsh lsp` stdio process. VaelShell ships six editor packages under
-`editors/` in the source checkout: VS Code and forks, Fresh, TTT, GNU Nano, Neovim, and Zed.
-Make sure the `vsh` executable is on the editor's `PATH` (or configure its absolute path), then
-associate `.vsh` and `.vshm` files with the VaelShell language. GNU Nano is highlighting-only;
-the other five packages also wire up `vsh lsp`.
+The language server is the `vsh lsp` stdio process. VaelShell ships twelve editor packages
+under `editors/` in the source checkout: VS Code and forks, Fresh, TTT, GNU Nano, Neovim, Zed,
+JetBrains IDEs, Visual Studio, Helix, Sublime Text, and Emacs (plus the standalone Tree-sitter
+grammar they reuse). Make sure the `vsh` executable is on the editor's `PATH` (or configure its
+absolute path), then associate `.vsh` and `.vshm` files with the VaelShell language. GNU Nano
+and Visual Studio are highlighting-only; the other packages also wire up `vsh lsp`.
+
+Four packages live in standalone `vaelworks/*` repos, vendored into the main checkout as git
+submodules:
+
+| Standalone repo | In-tree path | What it provides |
+| --- | --- | --- |
+| [`vaelworks/tree-sitter-vaelshell`](https://github.com/vaelworks/tree-sitter-vaelshell) | `editors/tree-sitter` | Tree-sitter grammar (`grammar.js`, committed `src/parser.c`, `queries/highlights.scm`) pinned by Zed and reusable from Neovim, Helix, and Emacs |
+| [`vaelworks/vaelshell.nvim`](https://github.com/vaelworks/vaelshell.nvim) | `editors/neovim` | Neovim plugin (`ftdetect`, syntax, `ftplugin` starting `vsh lsp`) |
+| [`vaelworks/zed-vaelshell`](https://github.com/vaelworks/zed-vaelshell) | `editors/zed` | Zed dev extension registering `vaelshell` + `vaelshell-lsp` |
+| [`vaelworks/fresh-vaelshell`](https://github.com/vaelworks/fresh-vaelshell) | `editors/fresh` | Fresh language pack (Sublime-syntax grammar, `vsh lsp` with `autoStart`) |
+
+Clone with `git clone --recursive` (or run `git submodule update --init` after a plain clone)
+to populate the submodules — or clone a standalone repo directly and point your editor at that
+checkout instead. The remaining `editors/*` integrations are lightweight in-tree configs
+reusing the existing TextMate, Sublime Syntax, and Tree-sitter grammars plus `vsh lsp`.
 
 ## 1. Verify the server executable
 
@@ -215,10 +231,63 @@ If your Zed version uses the older `language_servers` settings shape, use
 Either way the server started is `vsh lsp` (no TCP port); restart Zed and open a `.vsh` file
 to verify.
 
-## Helix and the TextMate grammar
+## 8. JetBrains IDEs (`editors/jetbrains`)
 
-Helix has no dedicated package but works with a manual entry in
-`~/.config/helix/languages.toml`:
+For IntelliJ IDEA, Rider, WebStorm, CLion, GoLand, RustRover, and PyCharm (identical steps in
+each; only the IDE name and some settings labels differ):
+
+1. **Highlighting — built-in TextMate Bundles.** Enable the TextMate Bundles plugin if needed
+   (**Settings/Preferences → Plugins → Installed → TextMate Bundles**), then
+   **Settings/Preferences → Editor → TextMate Bundles → `+`/Add…** and select the
+   `editors/vscode/` directory (the folder containing `package.json`, not `syntaxes/` and not
+   the grammar file). **Apply/OK** and restart (or reopen the file). That bundle's
+   `package.json` already declares the `vaelshell` language (`.vsh`/`.vshm`,
+   `firstLine: "^#!.*\\bvsh\\b"`) and grammar `syntaxes/vaelshell.tmLanguage.json`
+   (`scopeName: "source.vsh"`).
+2. **LSP — LSP4IJ.** Install **LSP4IJ** (by Red Hat) from the Marketplace, then register a
+   generic language server under **Settings/Preferences → Languages & Frameworks → Language
+   Servers → `+`**: name it e.g. `vaelshell-lsp`, set the command to `vsh lsp` (or the
+   absolute path to `vsh`/`vsh.exe` plus `lsp` if `vsh` is not on the IDE's `PATH`), leave
+   the working directory at `$ProjectFileDir$`, and add the file-extension mappings `vsh`
+   and `vshm`. Open a `.vsh` file to verify diagnostics, completions, hover, and symbols.
+
+## 9. Visual Studio 2022/2026 (`editors/visual-studio`)
+
+Highlighting only, via Visual Studio's native TextMate grammar support reusing the VS Code
+bundle. From the repo root on Windows, copy `editors/vscode/` into
+`%USERPROFILE%\.vs\Extensions\vaelshell\` and restart Visual Studio — for example in
+PowerShell:
+
+```powershell
+$dest = "$env:USERPROFILE\.vs\Extensions\vaelshell"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item -Recurse -Force .\editors\vscode\* $dest
+```
+
+Equivalent one-liners: in cmd, `xcopy /E /Y /I editors\vscode\* %USERPROFILE%\.vs\Extensions\vaelshell\`;
+in `vsh`, `cp-all("editors/vscode", "$host.HOME/.vs/Extensions/vaelshell")` after
+`import std/fs`. Highlighting then comes from the bundle's `package.json` (`vaelshell`
+language, `.vsh`/`.vshm`, `firstLine: "^#!.*\\bvsh\\b"`, grammar
+`syntaxes/vaelshell.tmLanguage.json`, scope `source.vsh`). Visual Studio's native TextMate
+support does not start `vsh lsp` — use VS Code or another editor for diagnostics/completion.
+To update, re-run the copy and restart; to remove, delete
+`%USERPROFILE%\.vs\Extensions\vaelshell\` and restart.
+
+## 10. Helix (`editors/helix`)
+
+Helix uses the ready-to-merge `editors/helix/languages.toml`. Append it to
+`~/.config/helix/languages.toml` (merge by hand if you already have `vaelshell` entries),
+then fetch/build the grammar and install the highlight queries from the Tree-sitter grammar:
+
+```sh
+mkdir -p ~/.config/helix
+cat editors/helix/languages.toml >> ~/.config/helix/languages.toml
+hx --grammar fetch && hx --grammar build
+mkdir -p ~/.config/helix/runtime/queries/vaelshell
+cp editors/tree-sitter/queries/highlights.scm ~/.config/helix/runtime/queries/vaelshell/highlights.scm
+```
+
+The merged entries are:
 
 ```toml
 [language-server.vaelshell-lsp]
@@ -231,8 +300,95 @@ scope = "source.vsh"
 file-types = ["vsh", "vshm"]
 shebangs = ["vsh"]
 comment-token = "//"
+grammar = "vaelshell"
 language-servers = ["vaelshell-lsp"]
+
+[[grammar]]
+name = "vaelshell"
+source = { git = "https://github.com/vaelworks/tree-sitter-vaelshell", rev = "3860f06c699d2eafa66b967ecfacea210a6c7c4a" }
 ```
+
+Restart Helix and open a `.vsh`/`.vshm` file to verify; `vsh lsp` then provides diagnostics,
+completions, hover, and document symbols. To move to a newer grammar rev, bump `rev`,
+re-run `hx --grammar fetch && hx --grammar build`, and re-copy `highlights.scm`.
+
+## 11. Sublime Text, `bat` & `delta` (`editors/sublime`)
+
+Copy `editors/sublime/vaelshell.sublime-syntax` (a verbatim copy of
+`editors/fresh/grammars/vaelshell.sublime-syntax`; `file_extensions: [vsh, vshm]`,
+`scope: source.vsh`) into `Packages/User/` — via **Preferences → Browse Packages…** — e.g.
+on Linux:
+
+```sh
+cp editors/sublime/vaelshell.sublime-syntax \
+  ~/.config/sublime-text/Packages/User/
+```
+
+Restart Sublime Text (or reopen the file) and open a `.vsh`/`.vshm` file. For LSP, install
+the **LSP** package from Package Control and add to **Preferences → Package Settings → LSP →
+Settings** (`LSP.sublime-settings`):
+
+```json
+{
+    "clients": {
+        "vaelshell-lsp": {
+            "command": ["vsh", "lsp"],
+            "selector": "source.vsh",
+            "enabled": true
+        }
+    }
+}
+```
+
+The same grammar file also drives `bat` (and tools using bat's asset cache, such as
+`delta`):
+
+```sh
+mkdir -p "$(bat --config-dir)/syntaxes"
+cp editors/sublime/vaelshell.sublime-syntax "$(bat --config-dir)/syntaxes/"
+bat cache --build
+bat --language=VaelShell demo.vsh
+```
+
+## 12. Emacs 29+ (`editors/emacs`)
+
+Requires Emacs 29.1+ built with Tree-sitter support. Copy or symlink
+`editors/emacs/vaelshell-ts-mode.el` onto your `load-path` and load it:
+
+```sh
+mkdir -p ~/.config/emacs/lisp
+cp editors/emacs/vaelshell-ts-mode.el ~/.config/emacs/lisp/
+# or, during development:
+ln -s "$PWD/editors/emacs/vaelshell-ts-mode.el" ~/.config/emacs/lisp/vaelshell-ts-mode.el
+```
+
+```elisp
+(add-to-list 'load-path "~/.config/emacs/lisp")
+(require 'vaelshell-ts-mode)
+```
+
+Opening a `.vsh`/`.vshm` file (or an extensionless `#!/usr/bin/env vsh` script, via
+`interpreter-mode-alist`) activates `vaelshell-ts-mode` (`//` line comments,
+`/* ... */` block comments). The mode registers the `vaelshell` Tree-sitter grammar source
+in `treesit-language-source-alist` (pinned to the same rev as Helix):
+
+```elisp
+(vaelshell "https://github.com/vaelworks/tree-sitter-vaelshell"
+           "3860f06c699d2eafa66b967ecfacea210a6c7c4a")
+```
+
+Install it with `M-x treesit-install-language-grammar RET vaelshell RET` (a C compiler and
+Tree-sitter development headers are needed), then reopen the buffer to switch from the
+mode's regexp font-lock fallback to Tree-sitter highlighting. For LSP, loading the file
+teaches the built-in `eglot` client to start `("vsh" "lsp")` for the mode once `eglot` is
+loaded; start it automatically with:
+
+```elisp
+(require 'eglot)
+(add-hook 'vaelshell-ts-mode-hook #'eglot-ensure)
+```
+
+## The TextMate and Tree-sitter grammars
 
 `editors/vscode/syntaxes/vaelshell.tmLanguage.json` is a standard JSON TextMate grammar with
 scope name `source.vsh`, also reused by the TTT package and by TextMate-compatible highlighters
@@ -242,3 +398,9 @@ The current grammar highlights heredocs (`<<EOF`, `<<'EOF'`, `<<"EOF"`, `<<-EOF`
 attributes, and the `defer` keyword (alongside
 `@help`/`@example`/`@alias`/`@index`/`@in`/`@desc`). Keep the grammar file in sync with the
 VaelShell source checkout when updating the language syntax.
+
+Separately, the standalone Tree-sitter grammar
+([`vaelworks/tree-sitter-vaelshell`](https://github.com/vaelworks/tree-sitter-vaelshell),
+vendored at `editors/tree-sitter`) provides `grammar.js`, a committed generated
+`src/parser.c`, `queries/highlights.scm`, and corpus tests for `source.vsh` / `vsh`/`vshm`;
+it is pinned by Zed and reused by Helix and Emacs above (and by Neovim via nvim-treesitter).
