@@ -34,8 +34,7 @@ register-completer "app" { |ctx|
 }
 ```
 
-Entering the directory loads the layer. The helper and completer are then
-available in the REPL, `vsh -c`, and script evaluators.
+Entering the directory prompts the first time: `Untrusted .vshrc at <path>. [t]rust / [o]nce / [v]iew / [d]eny?` — `t` trusts its current SHA-256 persistently, `o` loads once for this session, `v` views the file and re-prompts, `d` (or anything else/EOF) denies for this session. Trust it ahead of time (e.g. for CI) with `vsh trust <dir>`; inspect with `vsh trust list`; revoke with `vsh untrust [path]`. Non-interactive runs never prompt: an untrusted layer is skipped with a stderr notice (or loaded with `--allow-dir-rc`). Any edit to the file invalidates its stored SHA-256 until re-trusted. See [Profiles and .vshrc](/shell/profiles-and-vshrc/). Once trusted (or allowed), the helper and completer are available in the REPL, `vsh -c`, and script evaluators.
 
 ```sh
 cd sample-app
@@ -106,9 +105,14 @@ Use `--clean` when a command must ignore profiles and all rc layers, including
 directory `.vshrc` files:
 
 ```sh
-vsh --clean -c 'println "$APP_ENV"'
+vsh trust sample-app          # persist SHA-256 trust for sample-app/.vshrc
+vsh trust list                   # show trusted paths
+vsh untrust sample-app/.vshrc    # revoke
+vsh --allow-dir-rc -c 'println "$APP_ENV"'   # load without stored trust, this run only
+vsh --clean -c 'println "$APP_ENV"'          # prints undefined; no rc/dir-rc loaded (VSH_CLEAN=1 is equivalent)
 ```
 
 `--no-rc` and `--no-profile` also suppress directory layers. Ordinary scripts
-and `-c` do load applicable directory `.vshrc` files unless one of those
-options is present.
+and `-c` load applicable directory `.vshrc` files only when trusted (SHA-256
+trust store), with `--allow-dir-rc`, or after a `[o]nce`/`[t]rust` answer;
+`--noninteractive` suppresses all prompts and skips untrusted files.

@@ -11,8 +11,10 @@ description: Commands, startup switches, arguments, and exit statuses for vsh.
 | `vsh -c <source>` | Evaluate the supplied source string. |
 | `vsh run <file.vsh> [args...]` | Run a script file with subsequent arguments available as script arguments. |
 | `vsh <file.vsh> [args...]` | Run a script file (short form of `run`). |
-| `vsh check <file.vsh>` | Read and statically check a script without executing it. |
-| `vsh test [paths...] [--filter <glob>]` | Run tests in explicit paths; with no paths, discover test files recursively from `.`. |
+| `vsh check <file.vsh> [--json]` | Read and statically check a script without executing it; `--json` prints all errors as one JSON object (exit 0 if ok, else 2). |
+| `vsh inspect <file> [--json]` | Zero-execution inspection: tokenize+parse only, never run the file; `--json` prints the declared surface (functions/typedefs/imports). |
+| `vsh trust [path]` / `vsh trust list` / `vsh untrust [path]` | Manage the directory `.vshrc` SHA-256 trust store (see [Profiles and .vshrc](/shell/profiles-and-vshrc/)). |
+| `vsh test [paths...] [--filter <glob>] [--json]` | Run tests in explicit paths; with no paths, discover test files recursively from `.`. `--json` prints structured results (exit 0 iff no failures). |
 | `vsh complete <line> [--cursor <n>] [--json]` | Print completion candidates, one per line or as JSON records. |
 | `vsh lsp` | Start the Language Server Protocol server on stdio. |
 | `vsh pkg add <spec> [options]` | Add a package; package operations are listed below. |
@@ -31,14 +33,38 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--rc <file>`, `--rc=<file>` | Use the specified rc file instead of normal rc lookup. |
 | `--no-rc`, `--norc` | Suppress rc loading, including directory-scoped `.vshrc` layers. |
 | `--no-profile`, `--noprofile` | Suppress profile/logout loading and directory-scoped `.vshrc` layers. |
-| `--clean` | Shorthand for `--no-rc --no-profile`. |
+| `--clean` | Shorthand for `--no-rc --no-profile`. `VSH_CLEAN=1` is equivalent to `--clean`. |
+| `--noninteractive`, `--non-interactive` | Never prompt: forces non-interactive mode (`$IS_INTERACTIVE` / `$host.IS_INTERACTIVE` false) and skips untrusted directory `.vshrc` files even on a TTY. |
+| `--allow-dir-rc` | Load directory `.vshrc` files without trust for this run. |
+| `--error-format=json` (or `--error-format json`) | Machine-readable diagnostics: lex/parse/check/runtime failures print one JSON object (`kind`/`code`/`line`/`col`/`message`/`trace`) to stderr. |
+| `--readonly-fs` | Sandbox: block writes, output redirections, mutating commands (`mkdir`/`rm`/`cp`/`mv`/`touch`/`tee`/`ln`/`rmdir`), and `vsh pkg` mutations. |
+| `--allow-dir <dir>` (repeatable) | Sandbox: confine reads/writes/`source` to paths inside `<dir>`. |
+| `--no-exec` | Sandbox: block external OS command execution (in-process builtins are unaffected). |
+| `--dry-run` | Sandbox: log `[dry-run] <cmd> <args>` to stderr and return success without performing anything. |
+| `--timeout <duration>` | Default external-command timeout (`500ms`, `5s`, `2m`, …); also `timeout(dur, { ... })` in-script. |
 | `--no-runtime-types`, `--fast` | Disable optional runtime type validation. Static checking remains a separate behavior. |
 | `--posix-fallbacks` | Enable optional POSIX fallback commands. |
 | `--` | Treat all following arguments as script arguments. |
 
 Global startup/runtime options are parsed before dispatch. Put `--` before script arguments when an argument might otherwise be interpreted as a `vsh` option. `--filter` also accepts `-f` and `--filter=<glob>` for `vsh test`; `--cursor` accepts `--cursor=<n>` for `vsh complete`.
 
-Scripts and `-c` do not load the global profile or interactive rc by default. Directory `.vshrc` files still load unless disabled by `--no-rc`, `--no-profile`, or `--clean`. `--login` or `--rc` explicitly opts into startup behavior for scripts.
+Scripts and `-c` do not load the global profile or interactive rc by default. Directory `.vshrc` files load only when their current SHA-256 is trusted (or with `--allow-dir-rc`); see [Profiles and .vshrc](/shell/profiles-and-vshrc/). `--login` or `--rc` explicitly opts into startup behavior for scripts.
+
+## AI agent ergonomics: JSON output & sandboxing
+
+Agents and tooling should prefer structured surfaces over scraping human text. Human text errors print the offending source line with a **caret** (`^`) under the error column and, for unknown commands/functions, **Did you mean** suggestions (up to three close matches, edit distance ≤ 2); both are suppressed under `--error-format=json`.
+
+```sh
+vsh check --json src/app.vsh          # {"ok":false,"file":"...","errors":[{"kind","line","col","message"}]} — all errors, exit 0/2
+vsh inspect src/app.vsh --json        # declared functions/typedefs/imports; tokenize+parse ONLY, never executes the file
+vsh test --json --clean tests/        # {"passed","failed","skipped","total","files":[{...,"results":[...]}]} — exit 0 iff no failures
+vsh --no-exec -c 'ls' --error-format=json
+# stderr: {"kind":"runtime","code":1,"line":0,"col":0,"message":"sandbox: external command execution is disabled","trace":[]}
+vsh trust ~/work/app                  # trust a project .vshrc (SHA-256); vsh trust list / vsh untrust [path]
+VSH_CLEAN=1 vsh --readonly-fs --dry-run --timeout 5s -c 'println $IS_INTERACTIVE'   # false
+```
+
+The sandbox flags (`--readonly-fs`, `--allow-dir`, `--no-exec`, `--dry-run`, `--timeout`) are also `RunOptions` fields (`readonly_fs`, `allow_dirs`, `no_exec`, `dry_run`, `timeout_ms`, all safe-defaulted off). `$IS_INTERACTIVE` mirrors `$host.IS_INTERACTIVE`.
 
 ## Exit statuses
 

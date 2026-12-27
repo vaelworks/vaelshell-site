@@ -71,3 +71,14 @@ the latest installed version. `std/*@<range>` checks the range against the engin
 Resolution order: built-in `std/*`; installed `<modules-dir>/<name>@<version>/module.vshm`; local
 `<name>/module.vshm`; then a local `.vsh` file. Standard modules ship with `vsh` and need no
 package installation. Circular dependencies are detected during loading.
+
+## Top-level OS modules
+
+Platform modules import under full top-level keys — `import win/registry` (an alias of
+`std/winreg`; either import satisfies `reg-*` gating and both spellings appear in
+`list-modules`), `import linux/systemd`, `import linux/mounts`, `import linux/libsecret`,
+`import darwin/plists`, `import darwin/launchd`, `import darwin/keychain`, `import win/acl`,
+`import win/scheduler`, `import win/accounts`, `import win/creds` — alongside `std/*` such as
+`std/keychain`, `std/binary`, `std/fs`, `std/regex`, and `std/http`. `list-modules` /
+`get-module` / `list-functions` / `get-function` see them under those full keys. See
+[OS Modules](/stdlib/os-modules/).

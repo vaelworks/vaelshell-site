@@ -52,3 +52,12 @@ are explicit lifecycle states; concurrency bounds simultaneous work, not total q
 `std/help` provides `help`, `help <fn> --param <name>`, and `help-info`. Help is generated from
 attributes such as `@help`, `@desc`, `@example`, aliases, and parameter descriptions. `help-info`
 returns structured metadata; `--param` focuses help on one parameter.
+
+## Platform OS modules & keychain
+
+Top-level import prefixes beyond `std/*` — `win/registry`, `win/acl`, `win/scheduler`,
+`win/accounts`, `win/creds`, `linux/systemd`, `linux/mounts`, `linux/libsecret` (Blood C FFI
+`dlopen` shim), `darwin/launchd`, `darwin/plists`, `darwin/keychain` — and the uniform
+`std/keychain` facade are covered on [OS Modules](/stdlib/os-modules/). Portable filesystem
+operations (`std/fs`), linear-time `std/regex`, and thin `std/http` are on
+[Filesystem, Regex, and HTTP](/stdlib/filesystem-regex-and-http/).

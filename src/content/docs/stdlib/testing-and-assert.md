@@ -23,7 +23,12 @@ a glob rather than a regular expression.
 
 ```sh
 vsh test tests --filter '*path*'
+vsh test --json --clean tests/   # {"passed","failed","skipped","total","files":[{...,"results":[...]}]} on stdout; exit 0 iff no failures
+vsh check --json app.vsh        # {"ok","file","errors":[{"kind","line","col","message"}]}; exit 0/2
+vsh inspect app.vsh --json      # zero-execution inspection; the file is never run
 ```
+
+File-level failures in `vsh test --json` (unreadable file, load error) appear as a synthetic failed result named after the file.
 
 ## Assertions
 
@@ -38,6 +43,7 @@ Import `std/assert` for:
 | `assert-throws(action, match?, message?)` | Require a throw; optionally match the error |
 | `assert-null(value, message?)` / `assert-not-null(...)` | Check explicit nullness |
 | `assert-type(value, type, message?)` | Check the runtime type |
+| `assert-ok(cond, message?)` / `assert-true(cond, message?)` / `assert-false(cond, message?)` | Unambiguous aliases usable alongside result-constructing `ok()`/`fail()` |
 
 The optional message supplies diagnostic context. State expected contracts directly so test output
 identifies the violated condition.

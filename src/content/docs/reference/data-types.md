@@ -20,7 +20,7 @@ VaelShell is gradually typed. `vsh check file.vsh` checks syntax, definite assig
 | `secret`, `secret[string]` | Redacted secret string; printing/serialization shows `*******`. |
 | `secret[byte]` | Redacted secret byte buffer. |
 
-`secret` is the general string-secret spelling. `unprotect($value)` intentionally exposes a secret's contents. The secret `.clear()` operation zeroes its buffer; `+=` appends in place.
+`secret` is the general string-secret spelling. `unprotect($value)` intentionally exposes a secret's contents. The secret `.clear()` operation zeroes its buffer in place; `+=` appends in place without extra copies. Honest framing: this masking/zeroing is a leak-avoidance guardrail that avoids needless copies — it is **not a cryptographic enclave** (plaintext lives in ordinary process memory while the value exists), so treat `unprotect`/`clear-all` discipline and OS keychain storage as the boundary. For encrypted envelopes (AES-256-GCM, 60-byte `VSHP` header) see [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/).
 
 ## Composite and special types
 

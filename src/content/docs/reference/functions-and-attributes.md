@@ -70,7 +70,7 @@ fn deploy(
 fn greet(@index(0) @alias("n") name: string) string { "hello, $name" }
 ```
 
-`@tab` handlers receive completion context when called and provide candidate strings or records. Completion is shared by the REPL, `complete-line`, and `vsh complete`.
+`@tab` handlers receive completion context when called and provide candidate strings or records. Completion is shared by the REPL, `complete-line`, and `vsh complete`. The TextMate grammar highlights `@tab` and the `defer` keyword (see [Control Flow](/reference/control-flow/) for `defer { ... }` / `on-exit({ ... })`).
 
 ## Pipeline input
 

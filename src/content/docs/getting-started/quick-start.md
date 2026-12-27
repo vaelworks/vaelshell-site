@@ -68,7 +68,7 @@ The command form accepts option flags; the expression form uses ordinary functio
 
 ## Protect a secret value
 
-Secret values are redacted when printed. `unprotect` explicitly reads the underlying value; avoid printing that result unless disclosure is intended.
+Secret values are redacted when printed. Honest framing: a `secret` is a leak-avoidance guardrail — it masks output, avoids needless copies, and `clear-all` zeroes it in place — **not a cryptographic enclave**; the plaintext lives in ordinary process memory, so the OS keychain is the protection boundary. `unprotect` explicitly reads the underlying value; avoid printing that result unless disclosure is intended. For encrypted-at-rest values use the global `protect`/`unprotect` AES-256-GCM VSHP envelopes and `std/binary` — see [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/).
 
 ```vsh
 let token: secret = secret("example-token")

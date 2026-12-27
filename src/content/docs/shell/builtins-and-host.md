@@ -60,6 +60,16 @@ the default, with UTF-8 BOM, UTF-16 LE/BE, Latin-1, ASCII, and binary also suppo
 Predicates include `is-file`, `is-dir`, `is-elevated`, `is-empty`, `is-not-empty`, `is-null`, and
 `is-undefined`.
 
+Collection pipelines (call and pipeline forms) include `map`, `reduce`, `sort-by`, `unique`,
+`keys`, `values`, `reverse`, `flatten`, `take`, and `skip`. Deferred cleanup: `defer { ... }`
+runs LIFO on block/function/script exit (including error unwind); `on-exit({ ... })` registers
+LIFO script-exit handlers. `protect`/`unprotect` encrypt/decrypt AES-256-GCM `VSHP` envelopes;
+a `secret` argument to `unprotect` simply unmasks it (see
+[Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/)). Completion:
+`register-completer`, `unregister-completer`, and `complete-line` (see [Tab Completion](tab-completion)).
+Imported modules add `std/fs`, `std/regex`, thin `std/http`, `std/binary`, uniform `std/keychain`,
+and the top-level OS modules (`win/*`, `linux/*`, `darwin/*`) — see the Standard Library pages.
+
 ## Scope inspection
 
 `list-functions [glob] [--as-records]` lists functions visible in the current scope, including
@@ -77,7 +87,7 @@ modules; they do not enumerate every package installed on disk.
 | `EXE_SUFFIX`, `PATH_SEP` | Executable suffix and path-list separator |
 | `NAME` | Hostname or computer name |
 | `CONFIG_DIR`, `STATE_DIR`, `HISTORY_FILE` | Resolved VaelShell configuration, state, and history paths |
-| `IS_LOGIN`, `IS_INTERACTIVE` | Session mode flags |
+| `IS_LOGIN`, `IS_INTERACTIVE` | Session mode flags (`$IS_INTERACTIVE` mirrors `IS_INTERACTIVE`) |
 | `version.SEMVER`, `version.MAJOR`, `version.MINOR`, `version.PATCH` | Engine version data |
 | `prompt` | Writable prompt format string |
 

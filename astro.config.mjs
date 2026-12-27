@@ -56,6 +56,7 @@ export default defineConfig({
             { slug: "getting-started/installation", label: "Installation" },
             { slug: "getting-started/quick-start", label: "Quick Start" },
             { slug: "getting-started/cli-options", label: "CLI Options" },
+            { slug: "getting-started/release-targets-and-alpine", label: "Release Targets and Alpine Docker" },
           ],
         },
         {
@@ -85,6 +86,9 @@ export default defineConfig({
             { slug: "stdlib/ansi-log-progress", label: "ANSI, Log, and Progress" },
             { slug: "stdlib/system-paths-workers", label: "System, Paths, and Workers" },
             { slug: "stdlib/testing-and-assert", label: "Testing and Assert" },
+            { slug: "stdlib/secrets-protect-and-binary", label: "Secrets, protect/unprotect, and Binary" },
+            { slug: "stdlib/os-modules", label: "OS Modules (win/, linux/, darwin/)" },
+            { slug: "stdlib/filesystem-regex-and-http", label: "Filesystem, Regex, and HTTP" },
             { slug: "stdlib/modules-and-pkg", label: "Modules and pkg" },
             { slug: "stdlib/lsp-and-editors", label: "LSP and Editors" },
           ],

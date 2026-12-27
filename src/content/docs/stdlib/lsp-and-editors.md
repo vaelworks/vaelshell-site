@@ -76,5 +76,5 @@ language-servers = ["vaelshell-lsp"]
 
 Configure a custom Zed language server to run `vsh lsp` for `.vsh` and `.vshm`, or bundle the
 TextMate grammar in a Zed extension. The reusable grammar is
-`editors/vscode/syntaxes/vaelshell.tmLanguage.json`, with scope name `source.vsh`; it also works
+`editors/vscode/syntaxes/vaelshell.tmLanguage.json`, with scope name `source.vsh` (including `@tab` attributes and `defer`); it also works
 with Sublime Text, Shiki, TextMate, Bat, and other TextMate-compatible highlighters.

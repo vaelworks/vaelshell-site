@@ -103,3 +103,31 @@ vsh --posix-fallbacks run portable.vsh
 Fallbacks do not replace real executables on Unix. For portable scripts, prefer
 VaelShell builtins and standard-library functions when available, and treat
 external command availability as an explicit dependency.
+
+## 6. Reach for the top-level OS modules
+
+Branch on `$host.OS_FAMILY` and import the matching platform module — commands fail
+cleanly without their import and with a platform error on the wrong OS:
+
+```vsh
+import std/keychain
+import std/fs
+
+if ($host.OS_FAMILY == "windows") {
+  import win/scheduler
+  import win/acl
+} else if ($host.OS == "linux") {
+  import linux/mounts
+  import linux/systemd
+  let root = mount-find "/"
+  println "root fs: $root.fstype"
+} else if ($host.OS == "darwin") {
+  import darwin/launchd
+  import darwin/plists
+}
+let tok = keychain-get "git.example.com" "ted"   // std/keychain dispatches per-OS
+let logs = glob("**/*.log", --dir $SCRIPT_DIR)   // std/fs, recursive **
+```
+
+`win/registry` (also `std/winreg`), `win/accounts`, `win/creds`, `linux/libsecret`
+(FFI), and `darwin/keychain` round out the set — see [OS Modules](/stdlib/os-modules/).

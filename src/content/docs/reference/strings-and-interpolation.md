@@ -48,6 +48,19 @@ println "Total: $({ let n = 4 + 7; $n })"
 let current = $(pwd)
 ```
 
+## Heredocs
+
+`<<EOF` reads following lines as a (interpolated) multi-line string until a line consisting of the delimiter: usable as a value, as a command's stdin (`cat <<EOF ... EOF`, also visible to pipeline builtins and `@in` parameters as piped input), and in expressions. `<<'EOF'` and `<<"EOF"` are literal (no interpolation); `<<-EOF` strips leading tabs from each body line and the closing delimiter. The delimiter must be the last token on its header line; multiple heredocs on one line are read in order; an unterminated heredoc is a lex error (and buffers the REPL behind `... `).
+
+```vsh
+let body = <<EOF
+hello $name
+EOF
+cat <<'EOF'
+literal $not-interpolated
+EOF
+```
+
 ## Command continuations and argument escaping
 
 A backslash at the end of a physical command line joins the next line. This works for long commands, pipelines, and logical chains:

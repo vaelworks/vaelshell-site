@@ -81,7 +81,9 @@ build && test || println "a command failed"
 | `&>` / `&>>` | Redirect or append stdout and stderr together. |
 | `2>&1` / `1>&2` | Duplicate stderr to stdout / stdout to stderr. |
 | `<<<` | Supply a here-string as input. |
-| `<<EOF`, `<<'EOF'` | Supply a here-document; quoted delimiter form suppresses interpolation. |
+| `<<EOF` | Here-document as stdin/value (interpolated). |
+| `<<'EOF'`, `<<"EOF"` | Literal here-document (no interpolation). |
+| `<<-EOF` | Here-document with leading tabs stripped from body and closing delimiter. |
 
 ## Errors and results
 
@@ -101,3 +103,36 @@ Standalone `try` (without `catch`) evaluates to `result[T, error]`. Construct re
 let attempt = try { is-file "README.md" }
 let success = ok(true)
 ```
+
+## Collection pipelines
+
+Global builtins work in call and pipeline forms (`map(list, { |x| ... })` / `$list | map { |x| ... }`):
+
+| Builtin | Behavior |
+| --- | --- |
+| `map` | Transform each element with a block |
+| `reduce(list, init, { \|acc, x\| ... })` | Fold with an initial accumulator |
+| `sort-by(list, field_or_block, --desc?)` | Sort by record field, closure key, or the values themselves |
+| `unique(list)` | First-seen order, deep equality |
+| `keys(record)` / `values(record)` | Record keys / values |
+| `reverse(list_or_string)` | Reversed list or string |
+| `flatten(list)` | Recursively flattened list |
+| `take(list, n)` / `skip(list, n)` | First *n* / drop first *n* |
+
+```vsh
+let total = [1, 2, 3] | reduce 0 { |acc, x| $acc + $x }
+let names = $users | sort-by "name" | map { |u| $u.name }
+```
+
+## Deferred cleanup: `defer` / `on-exit`
+
+`defer { ... }` runs its block LIFO when the enclosing block/function/script exits — including when an error unwinds through it. `on-exit({ ... })` registers LIFO handlers that run when the script exits.
+
+```vsh
+defer { println "cleanup" }   // LIFO, even on error unwind
+on-exit { println "bye" }
+```
+
+## Error carets and suggestions
+
+Text-mode lex/parse/check errors print the offending source line with a caret (`^`) under the error column; unknown command/function errors suggest up-to-three close matches (**Did you mean: ...**, edit distance ≤ 2). Both are suppressed under `--error-format=json`. See [CLI Options](/getting-started/cli-options/).

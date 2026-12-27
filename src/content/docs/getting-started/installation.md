@@ -53,3 +53,7 @@ You can also invoke a script explicitly without relying on executable permission
 ```sh
 vsh hello.vsh
 ```
+
+## Release binaries & Alpine Docker
+
+Tagged releases publish all 8 cross-built targets (`linux-{amd64,arm64}-{gnu,musl}` via Zig — musl fully static — plus `darwin-{amd64,arm64}` and `windows-{amd64,arm64}`) with `SHA256SUMS.txt`, and the static musl binary runs in an `alpine:3.21` Docker image with no compiler. See [Release Targets and Alpine Docker](/getting-started/release-targets-and-alpine/).

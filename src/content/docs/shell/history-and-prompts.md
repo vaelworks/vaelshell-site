@@ -24,9 +24,10 @@ The interactive REPL loads eligible startup files once, then loads persistent hi
 `$host.HISTORY_FILE`. See [Profiles and .vshrc](profiles-and-vshrc) for lookup rules.
 
 Input is buffered until delimiters and quotes balance. An open `{`, `[`, or `(`, an unclosed
-single/double/backtick quote, or a trailing backslash requests another physical line using the
-`... ` continuation prompt. `//` comments are skipped while checking completion. Only the complete
-buffer is evaluated.
+single/double/backtick quote, a trailing backslash, or an unterminated heredoc (`<<EOF` with no
+closing `EOF` line yet) requests another physical line using the `... ` continuation prompt.
+`//` comments are skipped while checking completion. Only the complete buffer is evaluated.
+Cursor movement, backspace, and redraw step by UTF-8 codepoint boundaries.
 
 Every non-empty submitted command is appended to `$host.HISTORY_FILE`; parent directories are
 created when needed. History I/O errors are ignored so they do not stop the REPL.
@@ -45,6 +46,7 @@ exit, EOF, or Ctrl-C, it restores terminal settings saved through `stty`. Suppor
 | Ctrl-A / Ctrl-E | Move to line start / end |
 | Ctrl-C | Cancel the current line |
 | Ctrl-D | Exit when the line is empty |
+| Ctrl-R | Reverse incremental history search (current buffer is the query; repeated presses walk to older matches) |
 
 Piped or captured stdin uses cooked line input and does not perform raw editing. If raw mode cannot
 be entered (for example, `stty` is unavailable), the REPL falls back to cooked input. This keeps

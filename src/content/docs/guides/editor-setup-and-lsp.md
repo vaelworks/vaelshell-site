@@ -124,4 +124,5 @@ diagnostics and completion.
 For example, configure Shiki with that grammar as a TextMate language, or point
 Bat at a custom syntaxes directory and map the `vsh` extension to `source.vsh`.
 Keep the grammar file in sync with the VaelShell source checkout when updating
-the language syntax.
+the language syntax. The current grammar highlights `@tab` parameter-completion
+attributes and the `defer` keyword (alongside `@help`/`@example`/`@alias`/`@index`/`@in`/`@desc`).

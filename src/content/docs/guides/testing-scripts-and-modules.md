@@ -93,3 +93,16 @@ vsh test
 
 Add additional test paths explicitly when the repository's naming convention
 does not match the automatic `*_test.vsh` / `*.test.vsh` discovery patterns.
+
+## 5. Get machine-readable results
+
+For CI logs and agents, ask for JSON instead of scraping text (exit codes are unchanged):
+
+```sh
+vsh check --json math.vsh          # all static errors as one object; exit 0 ok / 2 failed
+vsh inspect math.vsh --json        # declared surface only; the file is never executed
+vsh test --json                    # {"passed","failed","skipped","total","files":[...]}; exit 0 iff no failures
+vsh --no-exec --readonly-fs --timeout 5s test   # sandboxed test run
+```
+
+See [Testing and Assert](/stdlib/testing-and-assert/) and [CLI Options](/getting-started/cli-options/).

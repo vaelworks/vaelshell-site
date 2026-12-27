@@ -67,6 +67,7 @@ These names have runtime-defined meanings and should be treated as reserved:
 | `$SCRIPT_DIR`, `$SCRIPT_FILE` | Current script/source/module path and parent directory. |
 | `$PWD`, `$CWD` | Current and working directory values, updated by directory operations. |
 | `$LAST_EXIT_CODE` | Most recent command exit status; also reflected in `$env.LAST_EXIT_CODE`. |
+| `$IS_INTERACTIVE` | Top-level read-only bool mirroring `$host.IS_INTERACTIVE` (false under `--noninteractive`). |
 | `builtin:<name>` | Explicit access to a builtin, bypassing aliases, user functions, and PATH tools. |
 
 The `env`, `host`, and `builtin` namespaces are reserved. `builtin:<name>` is useful when a function or external command has the same name as a builtin.
