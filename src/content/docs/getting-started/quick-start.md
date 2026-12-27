@@ -1,8 +1,87 @@
 ---
 title: Quick Start
-description: Run a first script and use the REPL.
+description: Run scripts, transform structured data, define functions, and use the REPL.
 ---
 
-Run a first script and use the REPL.
+## Run source and files
 
-This page is a placeholder and will be expanded.
+Put VaelShell source in `hello.vsh`, then run or check it:
+
+```vsh
+println "hello, $env.USER"
+```
+
+```sh
+vsh hello.vsh
+vsh -c 'println "hello from -c"'
+vsh check hello.vsh
+```
+
+`vsh check` reports syntax and static-checking problems without running the script's commands.
+
+## Variables and environment
+
+Bindings are referenced with `$` in command arguments and interpolated strings. `export` writes a string into the process environment:
+
+```vsh
+let greeting = "hello"
+var count: long = 1
+count = $count + 1
+export APP_MODE = "development"
+
+println "$greeting: $count ($APP_MODE)"
+```
+
+## Parse JSON and use a pipeline
+
+Import the JSON module, parse JSON text into VaelShell data, filter a list, and join the selected values:
+
+```vsh
+import std/json
+
+let users = '[{"name":"Ada","active":true},{"name":"Lin","active":false}]' | parse-json
+let names = $users | where { |user| $user.active } | join ", "
+println $names
+```
+
+`parse-json` returns native values (records, lists, and primitives), so a parsed record's fields can be accessed with dot syntax.
+
+## Define and call a typed function
+
+Attributes may appear on separate lines or alongside a parameter. `@index(0)` fixes the first positional parameter index; `@alias("n")` adds a short command-style option alias.
+
+```vsh
+fn greet(
+  @index(0)
+  @alias("n")
+  name: string = "world"
+) string {
+  "hello, $name"
+}
+
+greet --name "Ada"       // command style
+let message = greet("Ada") // expression style
+println $message
+```
+
+The command form accepts option flags; the expression form uses ordinary function-call syntax. Both use the same parameter types and defaults.
+
+## Protect a secret value
+
+Secret values are redacted when printed. `unprotect` explicitly reads the underlying value; avoid printing that result unless disclosure is intended.
+
+```vsh
+let token: secret = secret("example-token")
+println $token                  // *******
+let revealed = unprotect($token)
+```
+
+## Start the REPL
+
+Run `vsh` with no command or file to start the interactive REPL:
+
+```sh
+vsh
+```
+
+At the prompt, enter VaelShell statements directly. Use `vsh --clean` to start without profile, rc, or directory-scoped `.vshrc` startup files.

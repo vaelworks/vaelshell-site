@@ -3,6 +3,87 @@ title: Builtins and Host
 description: Shell builtins and the host information object.
 ---
 
-Shell builtins and the host information object.
+VaelShell commands run in the evaluator or as child processes. Builtins provide shell state and
+portable operations; `$host` exposes host facts and selected session paths.
 
-This page is a placeholder and will be expanded.
+## Navigation
+
+`cd <path>` changes the evaluator's working directory; `~` expands to the user's home. The shell
+updates `$PWD`, `$CWD`, `$LAST_EXIT_CODE`, and `$env.LAST_EXIT_CODE`. `pwd` prints the current
+directory and `cwd` returns it as a value. `pushd <path>` changes directory while saving the
+previous location; `popd` restores the saved location.
+
+`add-cd-hook(fn, pre: bool = false) -> long` registers a function called with `(oldpath, newpath)`
+and returns a handle. Hooks may return `void`, `null`, or a string. A pre-hook's string return
+replaces the requested destination. `rm-cd-hook(handle: long) -> bool` removes a hook.
+
+```vsh
+fn normalize-dir(oldpath: string, newpath: string) string { $newpath }
+let handle = add-cd-hook(normalize-dir, pre: true)
+cd "somewhere"
+rm-cd-hook($handle)
+```
+
+## Resolution and shell control
+
+`builtin:<name>` bypasses aliases, user functions, and `PATH` lookup:
+
+```vsh
+builtin:pwd
+builtin:cd "/"
+```
+
+`alias` defines or inspects command aliases. `source <file>` evaluates a file in the current
+evaluator. `dotenv` loads dotenv data into the process environment. `true` and `false` return
+success and failure statuses; `exit [code]` ends the current script or shell with that status.
+
+## Values, collections, and files
+
+| Builtin | Purpose |
+| --- | --- |
+| `length value` | Number of elements or characters |
+| `first value [count]` | First item(s) |
+| `append list value` / `prepend list value` | Add an item; `prepend` accepts `--index` |
+| `slice(list, offset [, length])` | Live mutable view into a list |
+| `format-table value [--columns mapping]` | Render records as a table |
+| `contains value needle` / `index-of value needle` | Search; support `-i` and predicate blocks |
+| `where value block` | Keep items accepted by a predicate |
+| `split text separator` / `join values separator` | Split or combine strings/collections |
+| `clear value` / `clear-all value` | Clear supported mutable values; `clear-all` recursively clears secrets |
+| `read-file path` / `write-file path value` | Read or write file content |
+| `type-of value` | Return the runtime type name |
+| `set-root path` | Set the evaluator's filesystem root |
+
+File reads in text mode produce `list[string]` lines. File operations accept an encoding; UTF-8 is
+the default, with UTF-8 BOM, UTF-16 LE/BE, Latin-1, ASCII, and binary also supported.
+
+Predicates include `is-file`, `is-dir`, `is-elevated`, `is-empty`, `is-not-empty`, `is-null`, and
+`is-undefined`.
+
+## Scope inspection
+
+`list-functions [glob] [--as-records]` lists functions visible in the current scope, including
+builtins and imported standard-library functions. `get-function <name>` returns metadata or `null`
+when absent. `list-modules [glob] [--as-records]` and `get-module <name>` inspect currently loaded
+modules; they do not enumerate every package installed on disk.
+
+## `$host`
+
+`$host` is a reserved read-only record except for its writable prompt field.
+
+| Field | Meaning |
+| --- | --- |
+| `OS`, `ARCH`, `OS_FAMILY` | Runtime operating system, architecture, and family |
+| `EXE_SUFFIX`, `PATH_SEP` | Executable suffix and path-list separator |
+| `NAME` | Hostname or computer name |
+| `CONFIG_DIR`, `STATE_DIR`, `HISTORY_FILE` | Resolved VaelShell configuration, state, and history paths |
+| `IS_LOGIN`, `IS_INTERACTIVE` | Session mode flags |
+| `version.SEMVER`, `version.MAJOR`, `version.MINOR`, `version.PATCH` | Engine version data |
+| `prompt` | Writable prompt format string |
+
+```vsh
+println "$host.OS $host.ARCH ($host.version.SEMVER)"
+$host.prompt = "project> "
+```
+
+See [Profiles and .vshrc](profiles-and-vshrc) for path resolution and startup behavior.
