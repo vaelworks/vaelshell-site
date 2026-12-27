@@ -1,0 +1,61 @@
+---
+title: VaelShell
+description: C/TypeScript-flavored shell and scripting language built in Blood.
+template: splash
+hero:
+  tagline: A shell and scripting language with C/TypeScript-style syntax, typed functions, pipelines, and a standard library for scripts and interactive use.
+  actions:
+    - text: Read the overview
+      link: /getting-started/overview/
+      icon: right-arrow
+    - text: Browse the language reference
+      link: /reference/data-types/
+      icon: open-book
+    - text: Follow a how-to guide
+      link: /guides/cli-script-with-help-and-tab/
+      icon: document
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+VaelShell (`vsh`) is an interactive shell and a scripting language. Scripts use
+variables, functions, control flow, and imports from the standard library.
+Commands run in pipelines, arguments can be declared with help text and
+aliases, and the same code runs in the REPL and in script files.
+
+```vsh
+import std/json
+
+export GREETING := "hello"
+let rec = '{"name":"ted","count":7}' | parse-json
+
+fn greet(
+  @index(0)
+  @alias("n")
+  name: string = "world",
+  @alias("u")
+  loud: bool = false
+) string {
+  $loud ? "HELLO $name!" : "$GREETING $name"
+}
+
+greet --name "vael" -u
+let nums = [1, 5, 12, 20] | where { |n| $n > 10 } | join ","
+println $nums
+```
+
+<CardGrid stagger>
+  <Card title="Getting Started" icon="rocket">
+    Install `vsh`, run a first script, and learn the command-line options.
+    Start with the [overview](/getting-started/overview/).
+  </Card>
+  <Card title="Language Reference" icon="open-book">
+    Data types, variables, strings, control flow, and functions with
+    attributes. Start with [data types](/reference/data-types/).
+  </Card>
+  <Card title="How-To Guides" icon="document">
+    Task-oriented pages for CLI scripts, project environments, parallel
+    workers, testing, and editor setup. Start with
+    [a CLI script with help and tab completion](/guides/cli-script-with-help-and-tab/).
+  </Card>
+</CardGrid>

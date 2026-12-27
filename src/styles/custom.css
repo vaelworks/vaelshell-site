@@ -1,0 +1,155 @@
+/*
+ * VaelShell documentation theme.
+ * High-contrast neutral slate/charcoal surfaces with a warm amber accent.
+ * No gradients, glows, or decorative effects.
+ */
+
+:root {
+  --vs-bg: #f8f7f5;
+  --vs-surface: #ffffff;
+  --vs-surface-raised: #efede9;
+  --vs-ink: #1c1917;
+  --vs-ink-muted: #57534e;
+  --vs-line: #d6d3d1;
+  --vs-accent: #b45309;
+  --vs-accent-strong: #92400e;
+  --vs-accent-soft: #fef3c7;
+  --vs-code-bg: #292524;
+  --vs-code-ink: #f5f0e8;
+
+  --sl-color-white: #1c1917;
+  --sl-color-gray-1: #292524;
+  --sl-color-gray-2: #44403c;
+  --sl-color-gray-3: #57534e;
+  --sl-color-gray-4: #78716c;
+  --sl-color-gray-5: #a8a29e;
+  --sl-color-gray-6: #d6d3d1;
+  --sl-color-gray-7: #efede9;
+  --sl-color-black: #f8f7f5;
+  --sl-color-accent: #b45309;
+  --sl-color-accent-low: #fef3c7;
+  --sl-color-accent-high: #92400e;
+  --sl-color-bg: #f8f7f5;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #ffffff;
+  --sl-color-hairline: #d6d3d1;
+  --sl-color-hairline-light: #e7e5e4;
+  --sl-color-hairline-gutter: #d6d3d1;
+  --sl-font-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --sl-font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Menlo, Consolas,
+    monospace;
+}
+
+:root[data-theme="dark"] {
+  --vs-bg: #1c1917;
+  --vs-surface: #292524;
+  --vs-surface-raised: #33302c;
+  --vs-ink: #f5f0e8;
+  --vs-ink-muted: #c9c2b8;
+  --vs-line: #44403c;
+  --vs-accent: #f59e0b;
+  --vs-accent-strong: #fbbf24;
+  --vs-accent-soft: #3a2f18;
+  --vs-code-bg: #171412;
+
+  --sl-color-white: #f5f0e8;
+  --sl-color-gray-1: #e7e2d9;
+  --sl-color-gray-2: #d6d0c4;
+  --sl-color-gray-3: #c9c2b8;
+  --sl-color-gray-4: #a8a29e;
+  --sl-color-gray-5: #78716c;
+  --sl-color-gray-6: #44403c;
+  --sl-color-gray-7: #292524;
+  --sl-color-black: #1c1917;
+  --sl-color-accent: #f59e0b;
+  --sl-color-accent-low: #3a2f18;
+  --sl-color-accent-high: #fbbf24;
+  --sl-color-bg: #1c1917;
+  --sl-color-bg-nav: #292524;
+  --sl-color-bg-sidebar: #292524;
+  --sl-color-hairline: #44403c;
+  --sl-color-hairline-light: #38342f;
+  --sl-color-hairline-gutter: #44403c;
+}
+
+body {
+  background-color: var(--vs-bg);
+  color: var(--vs-ink);
+  letter-spacing: 0;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: var(--vs-accent);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--vs-accent-strong);
+}
+
+.site-title {
+  font-weight: 700;
+}
+
+.sl-markdown-content :not(pre, .expressive-code) > code {
+  background-color: var(--vs-surface-raised);
+  border: 1px solid var(--vs-line);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+  font-size: 0.9em;
+}
+
+.expressive-code pre {
+  background-color: var(--vs-code-bg);
+  border: 1px solid var(--vs-line);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.expressive-code code {
+  color: var(--vs-code-ink);
+}
+
+.sl-markdown-content blockquote {
+  border-inline-start: 3px solid var(--vs-accent);
+  background-color: var(--vs-surface);
+  padding: 0.25rem 1rem;
+}
+
+.sl-markdown-content hr {
+  border-color: var(--vs-line);
+}
+
+.sl-markdown-content table {
+  border: 1px solid var(--vs-line);
+}
+
+.sl-markdown-content th {
+  background-color: var(--vs-surface-raised);
+}
+
+.card {
+  background-color: var(--vs-surface);
+  border: 1px solid var(--vs-line);
+  border-radius: 0.5rem;
+}
+
+.card:hover {
+  border-color: var(--vs-accent);
+}
+
+.hero[data-pagefind] h1 {
+  max-width: 48rem;
+}
+
+::selection {
+  background-color: var(--vs-accent-soft);
+}
