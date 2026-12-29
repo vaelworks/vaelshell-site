@@ -19,6 +19,16 @@ vsh check hello.vsh
 
 `vsh check` reports syntax and static-checking problems without running the script's commands.
 
+You can also pipe a script in on stdin — `vsh - [args...]` and `vsh -s [-- args...]` run it non-interactively (never entering the REPL, `$IS_INTERACTIVE` is `false`) and pass everything after `-`/`-s` as `$args` (a single leading `--` is consumed, so a script can receive its own flags). That makes `curl <url> | vsh -` one-liners work:
+
+```sh
+printf 'println "hi $($args[0])"\n' | vsh --clean - hello        # $args = ["hello"]
+printf 'println "hi $($args[0])"\n' | vsh --clean -s -- world
+curl -fsSL https://example.com/install.vsh | vsh - vscode neovim vim
+```
+
+In stdin mode `$SCRIPT_DIR` is the cwd (there is no script file), and malformed UTF-8 on stdin fails cleanly. See [CLI Options](/getting-started/cli-options/) for the full flag table.
+
 ## Variables and environment
 
 Bindings are referenced with `$` in command arguments and interpolated strings. `export` writes a string into the process environment:

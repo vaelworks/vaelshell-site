@@ -9,6 +9,8 @@ description: Commands, startup switches, arguments, and exit statuses for vsh.
 | --- | --- |
 | `vsh` | Start the interactive REPL. |
 | `vsh -c <source>` | Evaluate the supplied source string. |
+| `vsh - [args...]` | Read a script from stdin and run it non-interactively; everything after `-` becomes `$args`. |
+| `vsh -s [-- args...]` | Read a script from stdin and run it non-interactively; a single leading `--` is consumed, so args after it (even `--dry-run`) become `$args`. |
 | `vsh run <file.vsh> [args...]` | Run a script file with subsequent arguments available as script arguments. |
 | `vsh <file.vsh> [args...]` | Run a script file (short form of `run`). |
 | `vsh check <file.vsh> [--json]` | Read and statically check a script without executing it; `--json` prints all errors as one JSON object (exit 0 if ok, else 2). |
@@ -27,6 +29,7 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 
 | Option | Effect |
 | --- | --- |
+| `-`, `-s` | Read the script from stdin and run it non-interactively (`vsh - [args...]`, `vsh -s [-- args...]`): never prompts and never enters the REPL (`$IS_INTERACTIVE` is `false`); everything after `-`/`-s` (with a single leading `--` consumed, so `vsh -s -- --dry-run` passes `--dry-run` to the script) becomes `$args`. Malformed UTF-8 on stdin fails cleanly. In this mode `$SCRIPT_DIR` is the cwd (there is no script file). |
 | `-h`, `--help` | Print usage and return success. |
 | `-V`, `--version` | Print the `vsh` version and return success. |
 | `-l`, `--login` | Enable login startup behavior, including profile loading and logout on clean exit. |
@@ -47,6 +50,18 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--` | Treat all following arguments as script arguments. |
 
 Global startup/runtime options are parsed before dispatch. Put `--` before script arguments when an argument might otherwise be interpreted as a `vsh` option. `--filter` also accepts `-f` and `--filter=<glob>` for `vsh test`; `--cursor` accepts `--cursor=<n>` for `vsh complete`.
+
+### Non-interactive stdin scripts (`vsh -` / `vsh -s`)
+
+`vsh - [args...]` and `vsh -s [-- args...]` read the whole script from stdin and run it non-interactively — it never prompts and never enters the REPL (`$IS_INTERACTIVE` is `false`), so it is safe for pipes, CI, and `curl … | vsh -` one-liners. Everything after `-`/`-s` becomes `$args`; a single leading `--` is consumed, which is how a script receives its own flags (for example its `--dry-run`) without `vsh` claiming them first. Malformed UTF-8 on stdin fails cleanly, and `$SCRIPT_DIR` is the cwd in this mode (there is no script file):
+
+```sh
+printf 'println "hi $($args[0])"\n' | vsh --clean - hello        # $args = ["hello"]
+printf 'println "hi $($args[0])"\n' | vsh --clean -s -- world
+curl -fsSL https://example.com/install.vsh | vsh - vscode neovim vim
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh - vscode neovim vim
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh -s -- --dry-run vscode
+```
 
 Scripts and `-c` do not load the global profile or interactive rc by default. Directory `.vshrc` files load only when their current SHA-256 is trusted (or with `--allow-dir-rc`); see [Profiles and .vshrc](/shell/profiles-and-vshrc/). `--login` or `--rc` explicitly opts into startup behavior for scripts.
 

@@ -1,6 +1,6 @@
 ---
 title: LSP and Editors
-description: Run the VaelShell language server and highlighting in every editor integration — VS Code and forks, Fresh, TTT, GNU Nano, Neovim, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, Emacs, and the standalone Tree-sitter grammar.
+description: Run the VaelShell language server and highlighting in every editor integration — VS Code and forks, Fresh, TTT, GNU Nano, Neovim, classic Vim/vi, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, Emacs, and the standalone Tree-sitter grammar, including remote one-liner editor installers.
 ---
 
 `vsh lsp` runs a Language Server Protocol server over stdio using JSON-RPC 2.0
@@ -10,7 +10,7 @@ The server provides checker diagnostics, completion, hover information, and docu
 Diagnostics are published as documents open/change/save; completion includes language keywords,
 attributes, standard modules, builtins, and functions in the document.
 
-VaelShell ships twelve editor packages under `editors/` in the source checkout. Build and install
+VaelShell ships thirteen editor packages under `editors/` in the source checkout. Build and install
 `vsh` so it is on `PATH` first:
 
 ```sh
@@ -18,16 +18,19 @@ blood build vaelshell.cli.main -o ./vsh
 install -m755 ./vsh ~/.local/bin/vsh
 ```
 
-GNU Nano and Visual Studio are highlighting-only; the other packages wire up `vsh lsp`
-(where the editor has an LSP client).
+GNU Nano is highlighting-only (and the installer's Visual Studio copy is too — the full
+VSIX gives `vsh lsp`); the other packages wire up `vsh lsp` (where the editor has an LSP
+client, or an optional LSP plugin you add yourself, as with classic Vim).
 
 ## Standalone repos & git submodules
 
-Four of the editor packages live in standalone `vaelworks/*` repositories and are vendored
+Six of the editor packages live in standalone `vaelworks/*` repositories and are vendored
 into the main checkout as git submodules under `editors/`:
 
 | Standalone repo | In-tree path | What it provides |
 | --- | --- | --- |
+| [`vaelworks/vaelshell-vscode-plugin`](https://github.com/vaelworks/vaelshell-vscode-plugin) | `editors/vscode` | VS Code, Cursor, Windsurf, and VSCodium language & LSP extension and reusable TextMate grammar (`syntaxes/vaelshell.tmLanguage.json`); bundle reused by JetBrains and Visual Studio |
+| [`vaelworks/vaelshell-vs-plugin`](https://github.com/vaelworks/vaelshell-vs-plugin) | `editors/visual-studio` | Visual Studio 2022/2026 (Windows): C# VSIX extension (`ILanguageClient` spawning `vsh lsp`) with the bundled TextMate grammar |
 | [`vaelworks/tree-sitter-vaelshell`](https://github.com/vaelworks/tree-sitter-vaelshell) | `editors/tree-sitter` | Standalone Tree-sitter grammar (`grammar.js`, committed generated `src/parser.c`, `queries/highlights.scm`, corpus tests), pinned by Zed and reusable from Neovim, Helix, and Emacs |
 | [`vaelworks/vaelshell.nvim`](https://github.com/vaelworks/vaelshell.nvim) | `editors/neovim` | Neovim plugin: `ftdetect`, `syntax/vaelshell.vim`, and `ftplugin` starting `vsh lsp` |
 | [`vaelworks/zed-vaelshell`](https://github.com/vaelworks/zed-vaelshell) | `editors/zed` | Zed dev extension registering `vaelshell` + `vaelshell-lsp` |
@@ -36,14 +39,96 @@ into the main checkout as git submodules under `editors/`:
 Clone with `git clone --recursive` (or run `git submodule update --init` after a plain clone)
 to populate the submodules. You can also clone any standalone repo directly and point your
 editor at that checkout instead of the in-tree copy. The remaining `editors/*` integrations
-(VS Code, TTT, GNU Nano, JetBrains, Visual Studio, Helix, Sublime, and Emacs) are lightweight
+(TTT, GNU Nano, classic Vim, JetBrains, Helix, Sublime, and Emacs) are lightweight
 in-tree configs reusing the existing TextMate, Sublime Syntax, and Tree-sitter grammars plus
 `vsh lsp`.
+
+## Install everything with one command — locally or remotely
+
+Four equivalent installers live in `editors/` — pick whichever runtime you already have. All
+four share the same flags (`--list`, `--help`/`-h`, `<editor>...`, `--all`, `--dry-run`/`-n`,
+`--uninstall`, `--force`), never touch shell profiles (`.bashrc`, `.zshrc`, `.profile`, …),
+install into XDG / OS-native config paths, and fail cleanly when a required submodule is empty:
+
+```sh
+# Bash (macOS/Linux, Git Bash on Windows) — Bash 3.2+
+editors/install.sh vscode vim nano fresh neovim
+
+# PowerShell 5.1+ / pwsh 7+ (Windows PowerShell or PowerShell 7)
+.\editors\install.ps1 vscode vim nano fresh neovim
+
+# VaelJS (vjs 0.0.0-alpha.28+) — see the permissions note below
+vjs editors/install.vjs vscode vim nano fresh neovim
+
+# VaelShell itself — works from any cwd via $SCRIPT_DIR
+./vsh --clean editors/install.vsh vscode vim nano fresh neovim
+```
+
+### Or install remotely — no checkout needed (piped one-liners)
+
+All four installers also work when fetched/piped remotely: when run from stdin
+(`curl … | bash -s -- …`, `curl … | vsh - …`, `irm … | iex`) or as a standalone download
+with no sibling `editors/` sources beside the script, they shallow-clone this repository —
+`git clone --depth 1 --branch <ref> --recurse-submodules --shallow-submodules` — into a temp
+directory, install from the clone's `editors/` tree, and remove the temp directory on exit
+(Bash `trap … EXIT`, PowerShell `finally`, VaelJS `finally`, VaelShell `defer`). Requires
+`git` on `PATH` and network access. `--list`, `--help`, and `--uninstall` never clone (they
+need no sources, so they work offline even when piped). The cloned branch/tag is pinned with
+`VSH_REF` (default `dev`; set it to a release tag to pin an exact version):
+
+```sh
+# Bash (Linux / macOS) — targets are passed after `bash -s --`
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- vscode neovim vim
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- --dry-run vscode
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- --uninstall vscode
+# Pin a branch/tag (VSH_REF must be on the bash side of the pipe, or exported first):
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | VSH_REF=dev bash -s -- vscode
+```
+
+```powershell
+# PowerShell (Windows / cross-platform) — `irm | iex` cannot take positional
+# arguments, so pass targets via $env:VSH_EDITORS (comma/space separated;
+# flags such as --dry-run/--force work there too):
+$env:VSH_EDITORS = 'vscode,visual-studio'
+irm https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.ps1 | iex
+# Pin a branch/tag in the same session:
+$env:VSH_REF = 'dev'
+# Or download & run, which accepts flags directly:
+irm https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.ps1 -OutFile install-editors.ps1
+.\install-editors.ps1 vscode visual-studio --dry-run
+```
+
+```sh
+# VaelJS (vjs) — --allow-all grants the fs/env/sys/run access a standalone
+# copy needs (the run grant drives the `git clone`; see editors/vael.jsonc):
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs
+vjs --allow-all /tmp/vsh-install.vjs vscode neovim
+VSH_REF=dev vjs --allow-all /tmp/vsh-install.vjs vscode   # pin a branch/tag
+
+# VaelShell (vsh):
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh -o /tmp/vsh-install.vsh
+vsh --clean /tmp/vsh-install.vsh vscode neovim
+VSH_REF=dev vsh --clean /tmp/vsh-install.vsh vscode       # pin a branch/tag
+# Or piped straight into `vsh -` / `vsh -s` (stdin script execution; args after `--` are the script's):
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh - vscode neovim vim
+curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh -s -- --dry-run vscode
+```
+
+Without `--force`, an already-installed destination is skipped (not overwritten) and
+reported. Uninstall removes only what the installer put there — e.g. for Neovim/Vim it
+deletes the three `vaelshell.*` files and leaves the rest of your config untouched; for Nano
+it never edits `~/.nanorc` (it only prints the one-line `include` reminder). Note that the
+`vsh` CLI consumes its own flags before the script sees its arguments (`--dry-run`, `-h`), so
+pass the installer's own planning flag after `--`:
+`./vsh --clean editors/install.vsh -- --dry-run vscode vim nano`.
 
 ## VS Code, Cursor, Windsurf & VSCodium (`editors/vscode`)
 
 The extension works in VS Code and its forks — Cursor, Windsurf, and VSCodium (plus other VS Code
-forks that accept VSIX/side-loaded extensions). From a checkout of `editors/vscode`, install
+forks that accept VSIX/side-loaded extensions). It lives in the standalone
+[`vaelworks/vaelshell-vscode-plugin`](https://github.com/vaelworks/vaelshell-vscode-plugin)
+repo, vendored here as the `editors/vscode` submodule. From a checkout of `editors/vscode`, install
 dependencies and symlink the extension:
 
 ```sh
@@ -164,6 +249,34 @@ vim.api.nvim_create_autocmd("FileType", {
 })
 ```
 
+## Classic Vim / vi (`editors/vim`)
+
+Classic Vim gets pure-Vimscript (no Lua) support from `editors/vim/`: `ftdetect` mapping
+`*.vsh`/`*.vshm` and the `^#!.*\bvsh\b` shebang (written in Vimscript regex as
+`^#!.*\<vsh\>`, since `\b` means a literal backspace in Vim) to the `vaelshell` filetype, the
+same full `syntax/vaelshell.vim` as Neovim (a verbatim copy — keep the two in sync), and an
+`ftplugin` setting `commentstring=// %s` with 2-space indent (`shiftwidth`/`tabstop`/
+`softtabstop=2`, `expandtab`) and a clean `b:undo_ftplugin`. Install into `~/.vim/` on
+Unix/macOS (`~/vimfiles/` on Windows):
+
+```sh
+mkdir -p ~/.vim/ftdetect ~/.vim/syntax ~/.vim/ftplugin
+cp editors/vim/ftdetect/vaelshell.vim ~/.vim/ftdetect/
+cp editors/vim/syntax/vaelshell.vim    ~/.vim/syntax/
+cp editors/vim/ftplugin/vaelshell.vim  ~/.vim/ftplugin/
+# or: editors/install.sh vim   (preview first with: editors/install.sh --dry-run vim)
+```
+
+Classic Vim has no built-in LSP client (unlike Neovim's `vim.lsp.start`), so the ftplugin
+deliberately does not start `vsh lsp`; with an LSP plugin installed, register the server
+yourself — yegappan/lsp (`LspAddServer([{ name: 'vaelshell-lsp', filetype: 'vaelshell',
+path: 'vsh', args: ['lsp'] }])`) or prabirshrestha/vim-lsp (`lsp#register_server({ 'name':
+'vaelshell-lsp', 'filetype': 'vaelshell', 'path': 'vsh', 'args': ['lsp'] })`; see
+`editors/vim/README.md` for the full snippets). Strict POSIX `vi`/`nvi`/BusyBox `vi` has no
+syntax engine at all — there is nothing to install for it — but on systems where `vi` is a
+symlink to Vim (the common case on modern Linux distributions and macOS), `vi` **is** Vim and
+the `~/.vim/` install works out of the box.
+
 ## Zed (`editors/zed`)
 
 The Zed package is a dev extension (`extension.toml` registering the `vaelshell` language and
@@ -219,9 +332,15 @@ JetBrains-specific grammar or server is needed:
 
 ## Visual Studio (`editors/visual-studio`)
 
-Visual Studio 2022/2026 on Windows gets syntax highlighting through its native TextMate
-grammar support, reusing the VS Code bundle — no separate grammar is maintained. Copy
-`editors/vscode/` into `%USERPROFILE%\.vs\Extensions\vaelshell\` and restart Visual Studio:
+Visual Studio 2022/2026 (Windows) support lives in the standalone
+[`vaelworks/vaelshell-vs-plugin`](https://github.com/vaelworks/vaelshell-vs-plugin) repo,
+vendored here as the `editors/visual-studio` submodule: a C# VSIX extension
+(`ILanguageClient` spawning `vsh lsp`, or `%VSH_LSP_PATH%` when set) with the bundled
+TextMate grammar (`Grammars/vaelshell.tmLanguage.json` + `language-configuration.json`) —
+the full VSIX gives `vsh lsp`. There is also a zero-build, highlighting-only fallback through
+Visual Studio's native TextMate support, reusing the VS Code bundle (no separate grammar is
+maintained): copy `editors/vscode/` into `%USERPROFILE%\.vs\Extensions\vaelshell\` and
+restart Visual Studio (this is the copy the cross-platform installer makes):
 
 ```powershell
 $dest = "$env:USERPROFILE\.vs\Extensions\vaelshell"
@@ -233,8 +352,9 @@ Equivalent one-liners exist for cmd (`xcopy /E /Y /I editors\vscode\* ...`) and 
 itself (`cp-all("editors/vscode", "$host.HOME/.vs/Extensions/vaelshell")` after
 `import std/fs`). Highlighting comes from that bundle's `package.json` (`vaelshell`
 language, `.vsh`/`.vshm` extensions, `firstLine: "^#!.*\\bvsh\\b"`, grammar
-`syntaxes/vaelshell.tmLanguage.json`, scope `source.vsh`). This is highlighting only:
-Visual Studio's native TextMate support does not start `vsh lsp`. To update, re-run the
+`syntaxes/vaelshell.tmLanguage.json`, scope `source.vsh`). The TextMate-only copy is
+highlighting only: Visual Studio's native TextMate support does not start `vsh lsp` (use
+the VSIX for LSP). To update, re-run the
 copy and restart; to remove, delete `%USERPROFILE%\.vs\Extensions\vaelshell\` and restart.
 
 ## Helix (`editors/helix`)
