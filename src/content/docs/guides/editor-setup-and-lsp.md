@@ -59,10 +59,15 @@ curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/ins
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- --all
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | VSH_REF=dev bash -s -- vscode   # pin branch/tag
 
-# VaelJS (vjs) / VaelShell (vsh) — standalone downloads (--allow-all grants the
-# fs/env/sys/run access a standalone vjs copy needs; the run grant drives the git clone):
+# VaelJS (vjs) — direct zero-curl one-liner (--allow-remote fetches the URL;
+# --allow-all grants the fs/env/sys/run access needed for the git clone):
+vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode neovim vim
+VSH_REF=dev vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode   # pin branch/tag
+# Fallback (download first, then run the local copy):
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs
 vjs --allow-all /tmp/vsh-install.vjs vscode neovim
+
+# VaelShell (vsh):
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh -o /tmp/vsh-install.vsh
 vsh --clean /tmp/vsh-install.vsh vscode neovim
 # Or piped straight into `vsh -` / `vsh -s` (stdin script execution; args after `--` are the script's):

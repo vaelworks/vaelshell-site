@@ -100,11 +100,15 @@ irm https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.ps
 ```
 
 ```sh
-# VaelJS (vjs) — --allow-all grants the fs/env/sys/run access a standalone
-# copy needs (the run grant drives the `git clone`; see editors/vael.jsonc):
+# VaelJS (vjs) — direct zero-curl one-liner: --allow-remote lets vjs fetch
+# and run the script from the https:// URL, and --allow-all grants the
+# fs/env/sys/run access it needs (the run grant drives the `git clone`
+# bootstrap; see editors/vael.jsonc):
+vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode neovim vim
+VSH_REF=dev vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode   # pin a branch/tag
+# Fallback (download first, then run the local copy):
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs
 vjs --allow-all /tmp/vsh-install.vjs vscode neovim
-VSH_REF=dev vjs --allow-all /tmp/vsh-install.vjs vscode   # pin a branch/tag
 
 # VaelShell (vsh):
 curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh -o /tmp/vsh-install.vsh
