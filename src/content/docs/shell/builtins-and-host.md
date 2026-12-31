@@ -37,6 +37,34 @@ builtin:cd "/"
 evaluator. `dotenv` loads dotenv data into the process environment. `true` and `false` return
 success and failure statuses; `exit [code]` ends the current script or shell with that status.
 
+## Opening files and launching apps: `start` / `open`
+
+Global `start` / `open` are PowerShell-style launchers available **without any import** (like
+`cd`/`ls`), in both call (`start("./file")`) and command (`start .`, `open ./file`,
+`start notepad`, `start -e ./file`) forms, returning `{pid, detached, command}` (plus `code`
+when waiting). `open` is an exact alias of `start`:
+
+```vsh
+start .
+start notepad
+start -e ./notes.txt
+start -w ./script.vsh
+open https://example.com
+```
+
+`start <target> [args...] [-e|--edit] [-w|--wait] [--cwd <dir>]` resolves its dispatch as
+follows:
+
+- A URL (`http://`/`https://`/`mailto:`/`file://`) or an existing file/directory goes to the
+  OS opener (`xdg-open` on Linux, `open` — `-W` when `--wait` — on macOS, `cmd /c start ""` —
+  `/wait` when `--wait` — on Windows).
+- Anything else is spawned as a command/app with its trailing args, detached unless `--wait`.
+- `-e`/`--edit` opens the target in an editor resolved as `$VISUAL`, then `$EDITOR`, then the
+  OS default (`notepad` on Windows, `open -t` on macOS, `nano` on Linux), and waits for the
+  editor to exit.
+
+Both honor `--no-exec` and `--dry-run` (logging `[dry-run] start <resolved-command>`).
+
 ## Values, collections, and files
 
 | Builtin | Purpose |
@@ -58,7 +86,23 @@ File reads in text mode produce `list[string]` lines. File operations accept an 
 the default, with UTF-8 BOM, UTF-16 LE/BE, Latin-1, ASCII, and binary also supported.
 
 Predicates include `is-file`, `is-dir`, `is-elevated`, `is-empty`, `is-not-empty`, `is-null`, and
-`is-undefined`.
+`is-undefined`, plus the filesystem predicates below. They accept call (`is-symlink($p)`),
+command (`is-symlink $p`), and piped forms, return `bool`, and honor `--allow-dir` sandbox
+restrictions (paths outside the allowed directories fail, as with `read-file`/`stat-file`):
+
+| Predicate | Behavior |
+| --- | --- |
+| `path-exists path` / `exists path` | True when the path exists as a file, directory, or symlink — including a dangling symlink (like Bash `-e`) |
+| `is-symlink path` | True when the path itself is a symbolic link, without following it (like Bash `-L`) |
+| `is-readable path` | Existing and readable (like Bash `-r`) |
+| `is-writable path` | Existing and writable, checked from mode bits without modifying the file (like Bash `-w`) |
+| `is-executable path` | Existing and executable: Unix execute bits from `st_mode`, or on Windows an existing file with an `.exe`/`.bat`/`.cmd`/`.com`/`.ps1`/`.vsh`/`.vash` (or `PATHEXT`) extension (like Bash `-x`) |
+
+```vsh
+if (path-exists ".vshrc") { println "project rc present" }
+if (is-symlink $link) { println "a symlink (target may dangle)" }
+if (is-executable "/usr/bin/vsh") { println "runnable" }
+```
 
 Collection pipelines (call and pipeline forms) include `map`, `reduce`, `sort-by`, `unique`,
 `keys`, `values`, `reverse`, `flatten`, `take`, and `skip`. Deferred cleanup: `defer { ... }`
@@ -67,8 +111,9 @@ LIFO script-exit handlers. `protect`/`unprotect` encrypt/decrypt AES-256-GCM `VS
 a `secret` argument to `unprotect` simply unmasks it (see
 [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/)). Completion:
 `register-completer`, `unregister-completer`, and `complete-line` (see [Tab Completion](tab-completion)).
-Imported modules add `std/fs`, `std/regex`, thin `std/http`, `std/binary`, uniform `std/keychain`,
-and the top-level OS modules (`win/*`, `linux/*`, `darwin/*`) — see the Standard Library pages.
+Imported modules add `std/fs`, `std/regex`, native `std/http`, `std/checksum`, `std/archive`,
+`std/binary`, uniform `std/keychain`, and the top-level OS modules (`win/*`, `linux/*`,
+`darwin/*`) — see the Standard Library pages.
 
 ## Scope inspection
 

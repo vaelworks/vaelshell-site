@@ -1,27 +1,33 @@
 ---
 title: Data Formats
-description: Parse and emit JSON, YAML, TOML, INI, CSV, TSV, and semantic versions.
+description: Parse and emit JSON, YAML, TOML, INI, CSV, TSV, dotenv, and semantic versions, using canonical area-verb names.
 ---
 
 Format modules convert text to VaelShell values (`record`, `list`, and scalars) and back. Import
-only the modules a script uses:
+only the modules a script uses.
+
+**Canonical names are `area-verb`** — `json-parse`/`json-stringify`, `yaml-parse`/`yaml-stringify`,
+and so on. The legacy verb-first spellings (`parse-json`, `emit-json`, `to-json`, … and the
+two-word `parse json` / `emit json` pipeline forms) remain supported as aliases in call, command,
+and pipeline forms, and all spellings appear in `list-functions` / tab completion. Prefer the
+canonical `area-verb` names in new code:
 
 ```vsh
 import std/json
 import std/csv
-let config = read-file "config.json" | join "\n" | parse-json
-let text = $config | emit-json --indent 2
-let rows = read-file "people.csv" | join "\n" | parse-csv
+let config = read-file "config.json" | join "\n" | json-parse
+let text = $config | json-stringify --indent 2
+let rows = read-file "people.csv" | join "\n" | csv-parse
 ```
 
 ## JSON, YAML, TOML, and INI
 
-| Module | Parse | Emit | Notes |
+| Module | Canonical parse / emit | Legacy aliases (still supported) | Notes |
 | --- | --- | --- | --- |
-| `std/json` | `parse-json` | `emit-json --indent N` | Indent defaults to compact output |
-| `std/yaml` | `parse-yaml` | `emit-yaml` | Parses one YAML document |
-| `std/toml` | `parse-toml` | `emit-toml` | Tables become records |
-| `std/ini` | `parse-ini` | `emit-ini` | Sections become nested records; values remain strings |
+| `std/json` | `json-parse` / `json-stringify --indent N` | `parse-json`, `emit-json`, `to-json` (also `parse json` / `emit json`) | Indent defaults to compact output |
+| `std/yaml` | `yaml-parse` / `yaml-stringify` | `parse-yaml`, `emit-yaml`, `to-yaml` | Parses one YAML document |
+| `std/toml` | `toml-parse` / `toml-stringify` | `parse-toml`, `emit-toml`, `to-toml` | Tables become records |
+| `std/ini` | `ini-parse` / `ini-stringify` | `parse-ini`, `emit-ini`, `to-ini` | Sections become nested records; values remain strings |
 
 Malformed JSON, YAML, or TOML input fails with a runtime error. INI parsing is line-oriented: blank
 lines and `#`/`;` comments are ignored, section headers create nested records, and `key=value`
@@ -30,14 +36,29 @@ values may be represented as textual placeholders, so it is not lossless for clo
 
 ## CSV and TSV
 
-`std/csv` provides `parse-csv`, `parse-tsv`, `emit-csv`, and `emit-tsv`. Parsers use headers by
+`std/csv` provides the canonical `csv-parse`/`csv-stringify` and `tsv-parse`/`tsv-stringify`
+(`tsv` is also importable from `std/csv`); the legacy `parse-csv`, `emit-csv`, `to-csv`,
+`parse-tsv`, `emit-tsv`, and `to-tsv` remain supported as aliases. Parsers use headers by
 default and return a list of records. `--no-headers` avoids consuming the first row as field names;
 without explicit columns, the result is a list of string lists. `--columns` supplies names when
 needed, and `--delimiter` overrides the separator.
 
 ```vsh
-let rows = $text | parse-csv
-let tsv = $rows | emit-tsv --columns ["name", "team"]
+let rows = $text | csv-parse
+let tsv = $rows | tsv-stringify --columns ["name", "team"]
+```
+
+## dotenv
+
+`std/dotenv` provides the canonical `dotenv-parse` / `dotenv-stringify` (legacy aliases
+`parse-dotenv`, `emit-dotenv`, and `to-dotenv` remain supported) for flat `KEY=value` records.
+Parsing handles `export ` prefixes, comments, and quoted values; stringify quotes values
+containing whitespace, `#`, `=`, quotes, or newlines.
+
+```vsh
+import std/dotenv
+let vars = read-file ".env" | join "\n" | dotenv-parse
+let text = $vars | dotenv-stringify
 ```
 
 Duplicate headers and rows wider than the header set fail. Missing row cells become empty strings.

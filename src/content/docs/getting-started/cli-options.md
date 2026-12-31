@@ -44,6 +44,8 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--error-format=json` (or `--error-format json`) | Machine-readable diagnostics: lex/parse/check/runtime failures print one JSON object (`kind`/`code`/`line`/`col`/`message`/`trace`) to stderr; for runtime errors the `trace` array holds the innermost-first call-stack frames. |
 | `--readonly-fs` | Sandbox: block writes, output redirections, mutating commands (`mkdir`/`rm`/`cp`/`mv`/`touch`/`tee`/`ln`/`rmdir`), and `vsh pkg` mutations. |
 | `--allow-dir <dir>` (repeatable) | Sandbox: confine reads/writes/`source` to paths inside `<dir>`. |
+| `--allow-module <pattern>` (repeatable) | Embedder module policy: only import modules matching `<pattern>` (exact name or `*`/`?` glob, e.g. `std/*`). See "Module access policy" below. |
+| `--deny-module <pattern>` (repeatable) | Embedder module policy: never import modules matching `<pattern>`; denied patterns always win over `--allow-module`. See "Module access policy" below. |
 | `--no-exec` | Sandbox: block external OS command execution (in-process builtins are unaffected). |
 | `--dry-run` | Sandbox: log `[dry-run] <cmd> <args>` to stderr and return success without performing anything. |
 | `--timeout <duration>` | Default external-command timeout (`500ms`, `5s`, `2m`, …); also `timeout(dur, { ... })` in-script. |
@@ -52,6 +54,17 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--` | Treat all following arguments as script arguments. |
 
 Global startup/runtime options are parsed before dispatch. Put `--` before script arguments when an argument might otherwise be interpreted as a `vsh` option. `--filter` also accepts `-f` and `--filter=<glob>` for `vsh test`; `--cursor` accepts `--cursor=<n>` for `vsh complete`.
+
+### Module access policy (embedders)
+
+`--allow-module <pattern>` and `--deny-module <pattern>` (both repeatable) restrict which modules a script may import. Patterns match exact module names (`std/json`, `win/hyperv`, `./local.vsh`) or `*`/`?` globs (`std/*`, `win/*`, `linux/*`, `darwin/*`, `*`). **Denied patterns always win** over allowed ones (fail-closed). The policy is enforced at **every** `import` statement — built-in `std/*`, top-level OS modules, local files, and manifest/package/git dependencies — before anything loads, failing with `sandbox: module '<name>' is not permitted`.
+
+```sh
+vsh --allow-module "std/*" --deny-module "std/env" run app.vsh   # std/* except std/env
+vsh --allow-module "std/json" --allow-module "std/log" run app.vsh
+```
+
+Embedders driving VaelShell through `RunOptions` get the same policy: `allowed_modules: Option<Vec<str>>` (default `.None` = allow all) and `denied_modules: Vec<str>` (default `[]`), with builders `RunOptions.allow_only_modules(list)` / `RunOptions.deny_modules(list)` and the pure predicate `is_module_permitted(opts, mod_name)`.
 
 ### Non-interactive stdin scripts (`vsh -` / `vsh -s`)
 
