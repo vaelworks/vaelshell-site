@@ -5,7 +5,7 @@ description: Run scripts, transform structured data, define functions, and use t
 
 ## Run source and files
 
-Put VaelShell source in `hello.vsh`, then run or check it:
+Put VaelShell source in `hello.vsh` (scripts may also use the `.vash` extension — `.vash` avoids collisions with shader files and V scripts; modules use `.vshm`), then run or check it:
 
 ```vsh
 println "hello, $env.USER"

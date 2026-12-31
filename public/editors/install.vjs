@@ -1,0 +1,736 @@
+// VaelShell (.vsh/.vshm) editor integrations installer (VaelJS).
+//
+// Installs the in-tree editor files from this repository checkout into
+// per-editor config/extension directories (XDG / OS-native paths).
+// It NEVER touches shell profiles (.bashrc, .zshrc, .profile, ...) and
+// uninstall only removes the VaelShell files/directories it installed.
+//
+// Usage:
+//   vjs editors/install.vjs --list
+//   vjs editors/install.vjs --dry-run vscode vim nano
+//   vjs editors/install.vjs vscode vim nano fresh neovim
+//   vjs editors/install.vjs --all
+//   vjs editors/install.vjs --uninstall vscode vim nano
+//   vjs editors/install.vjs --force vscode
+//
+// Remote (standalone) usage — no checkout needed; when no sibling
+// editors/ sources sit beside this script (e.g. downloaded to /tmp, or
+// run directly from an https:// URL via --allow-remote), it
+// shallow-clones this repo (branch/tag from $VSH_REF, default "dev") into
+// a temp dir that is removed on exit:
+//   vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode neovim vim
+// Fallback (download first, then run the local copy):
+//   curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs
+//   vjs --allow-all /tmp/vsh-install.vjs vscode neovim
+//
+// VaelJS is deny-by-default, so this script needs fs/env/sys/run access:
+// editors/vael.jsonc grants it for runs discovered from this directory
+// (the run grant is used only for the remote `git clone` above), and
+// `vjs --allow-all editors/install.vjs ...` works equivalently.
+// Written against vjs 0.0.0-alpha.28 (node:fs / node:path / node:os /
+// node:process / node:child_process compat surface); verified with plain `vjs`.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import process from "node:process";
+import { spawnSync } from "node:child_process";
+
+// Mutable: ensureRemoteSources() repoints this at a temp clone's editors/.
+//
+// When run via `vjs --allow-remote https://...`, import.meta.filename is
+// undefined and import.meta.url / process.argv[1] are https:// URLs, so
+// path.dirname(...) on any of those must be avoided. Derive EDITORS_DIR
+// only from a local filesystem path: import.meta.filename or a file://
+// import.meta.url first, then process.argv[1] if it is a non-empty local
+// path (not http:// or https://). Otherwise leave it "" so
+// ensureRemoteSources() triggers cleanly and clones the sources.
+let EDITORS_DIR = (() => {
+  const filename = import.meta.filename;
+  if (
+    typeof filename === "string" &&
+    filename !== "" &&
+    !filename.startsWith("http://") &&
+    !filename.startsWith("https://")
+  ) {
+    return path.dirname(filename);
+  }
+  const url = import.meta.url;
+  if (typeof url === "string" && url.startsWith("file://")) {
+    try {
+      let p = decodeURIComponent(new URL(url).pathname);
+      if (process.platform === "win32" && /^\/[a-zA-Z]:/.test(p)) p = p.slice(1);
+      if (p !== "") return path.dirname(p);
+    } catch {
+      // Fall through to process.argv[1] below.
+    }
+  }
+  const argv1 = process.argv?.[1];
+  if (
+    typeof argv1 === "string" &&
+    argv1 !== "" &&
+    !argv1.startsWith("http://") &&
+    !argv1.startsWith("https://")
+  ) {
+    return path.dirname(argv1);
+  }
+  return "";
+})();
+
+const ALL_EDITORS = [
+  "vscode",
+  "cursor",
+  "windsurf",
+  "vscodium",
+  "visual-studio",
+  "neovim",
+  "vim",
+  "nano",
+  "fresh",
+  "ttt",
+  "helix",
+  "sublime",
+  "bat",
+  "emacs",
+  "zed",
+  "jetbrains",
+];
+
+const IS_WINDOWS = process.platform === "win32";
+const IS_DARWIN = process.platform === "darwin";
+
+let dryRun = false;
+let uninstall = false;
+let force = false;
+let wantAll = false;
+let wantList = false;
+let wantHelp = false;
+let targets = [];
+
+// Hints that must survive into printHint for the editor being installed.
+let nanoDst = "";
+let emacsDst = "";
+let jetbrainsDst = "";
+
+// Temp clone created by ensureRemoteSources(); removed in the finally block.
+let tmpClone = "";
+
+function envVar(name) {
+  const v = process.env[name];
+  return v === undefined || v === "" ? undefined : v;
+}
+
+function homeDir() {
+  return envVar("HOME") ?? envVar("USERPROFILE") ?? os.homedir();
+}
+
+function configHome(home) {
+  const xdg = envVar("XDG_CONFIG_HOME");
+  if (xdg !== undefined) return xdg;
+  if (IS_WINDOWS) {
+    const la = envVar("LOCALAPPDATA");
+    if (la !== undefined) return la;
+    const ad = envVar("APPDATA");
+    if (ad !== undefined) return ad;
+  }
+  return path.join(home, ".config");
+}
+
+function dataHome(home) {
+  const xdg = envVar("XDG_DATA_HOME");
+  if (xdg !== undefined) return xdg;
+  if (IS_WINDOWS) {
+    const la = envVar("LOCALAPPDATA");
+    if (la !== undefined) return la;
+  }
+  return path.join(home, ".local", "share");
+}
+
+function sublimeUserDir(home, cfg) {
+  if (IS_WINDOWS) {
+    const ad = envVar("APPDATA");
+    if (ad !== undefined) return path.join(ad, "Sublime Text", "Packages", "User");
+  }
+  if (IS_DARWIN) {
+    return path.join(home, "Library", "Application Support", "Sublime Text", "Packages", "User");
+  }
+  return path.join(cfg, "sublime-text", "Packages", "User");
+}
+
+function usage() {
+  return [
+    "Usage: vjs editors/install.vjs [options] <editor>...",
+    "",
+    "Install VaelShell editor integrations from this checkout.",
+    "",
+    "Editors:",
+    "  vscode          VS Code extension (~/.vscode/extensions/vaelshell)",
+    "  cursor          Cursor extension (~/.cursor/extensions/vaelshell)",
+    "  windsurf        Windsurf extension (~/.codeium/windsurf/extensions/vaelshell)",
+    "  vscodium        VSCodium extension (~/.vscode-oss/extensions/vaelshell)",
+    "  visual-studio   Visual Studio TextMate bundle (Windows; ~/.vs/Extensions/vaelshell elsewhere)",
+    "  neovim          Neovim ftdetect/syntax/ftplugin ($XDG_CONFIG_HOME/nvim)",
+    "  vim             Classic Vim files (~/.vim, ~/vimfiles on Windows)",
+    "  nano            GNU Nano syntax (~/.nano/vaelshell.nanorc; prints include reminder)",
+    "  fresh           Fresh language package ($XDG_CONFIG_HOME/fresh/packages/vaelshell-fresh)",
+    "  ttt             TTT TextMate grammar ($XDG_CONFIG_HOME/ttt/grammars/...)",
+    "  helix           Helix highlight queries ($XDG_CONFIG_HOME/helix/runtime/queries/vaelshell/...)",
+    "  sublime         Sublime Text syntax (Packages/User/vaelshell.sublime-syntax)",
+    "  bat             bat/delta syntax ($XDG_CONFIG_HOME/bat/syntaxes/vaelshell.sublime-syntax)",
+    "  emacs           Emacs treesit mode ($XDG_CONFIG_HOME/emacs/lisp/vaelshell-ts-mode.el)",
+    "  zed             Zed extension work dir ($XDG_CONFIG_HOME/zed/extensions/work/vaelshell)",
+    "  jetbrains       JetBrains TextMate bundle ($XDG_DATA_HOME/vaelshell/jetbrains-textmate-bundle)",
+    "",
+    "Options:",
+    "  --list          List all supported editor targets",
+    "  --help, -h      Show this help",
+    "  --all           Install all applicable editors (visual-studio is Windows-only)",
+    "  --dry-run, -n   Log planned operations without modifying disk",
+    "  --uninstall     Remove only the installed VaelShell files",
+    "  --force         Overwrite existing installed VaelShell files",
+    "",
+    "This installer never edits shell profiles (.bashrc, .zshrc, .profile, ...).",
+    "",
+    "Remote (standalone) install — no checkout needed (requires git and subprocess/run",
+    'permission, e.g. "vjs --allow-all"; $VSH_REF pins the branch/tag, default "dev";',
+    "--list/--help/--uninstall never clone):",
+    "  vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode neovim vim",
+    "  # fallback: curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs && vjs --allow-all /tmp/vsh-install.vjs vscode neovim",
+  ].join("\n");
+}
+
+function printList() {
+  console.log("Supported editor targets:");
+  console.log("  vscode         VS Code extension (~/.vscode/extensions/vaelshell)");
+  console.log("  cursor         Cursor extension (~/.cursor/extensions/vaelshell)");
+  console.log("  windsurf       Windsurf extension (~/.codeium/windsurf/extensions/vaelshell)");
+  console.log("  vscodium       VSCodium extension (~/.vscode-oss/extensions/vaelshell)");
+  console.log("  visual-studio  Visual Studio TextMate bundle (Windows only for --all)");
+  console.log("  neovim         Neovim ftdetect/syntax/ftplugin ($XDG_CONFIG_HOME/nvim)");
+  console.log("  vim            Classic Vim files (~/.vim, ~/vimfiles on Windows)");
+  console.log("  nano           GNU Nano syntax (~/.nano/vaelshell.nanorc)");
+  console.log("  fresh          Fresh language package ($XDG_CONFIG_HOME/fresh/packages/vaelshell-fresh)");
+  console.log("  ttt            TTT TextMate grammar ($XDG_CONFIG_HOME/ttt/grammars/...)");
+  console.log("  helix          Helix highlight queries + languages.toml merge hint");
+  console.log("  sublime        Sublime Text syntax (Packages/User/vaelshell.sublime-syntax)");
+  console.log("  bat            bat/delta syntax ($XDG_CONFIG_HOME/bat/syntaxes/...)");
+  console.log("  emacs          Emacs treesit mode ($XDG_CONFIG_HOME/emacs/lisp/vaelshell-ts-mode.el)");
+  console.log("  zed            Zed extension work dir ($XDG_CONFIG_HOME/zed/extensions/work/vaelshell)");
+  console.log("  jetbrains      JetBrains TextMate bundle ($XDG_DATA_HOME/vaelshell/jetbrains-textmate-bundle)");
+}
+
+// Sentinel thrown to unwind to the top level after setting exitCode.
+// (vjs prints a spurious "Uncaught TerminationException" for
+// process.exit(), so this script never calls it; process.exitCode
+// plus natural termination gives clean output and the right code.)
+class Done extends Error {}
+
+function die(message, code) {
+  console.error(`error: ${message}`);
+  process.exitCode = code ?? 1;
+  throw new Done();
+}
+
+function fail(code) {
+  process.exitCode = code;
+  throw new Done();
+}
+
+function cleanupTmpClone() {
+  if (tmpClone !== "") {
+    try {
+      fs.rmSync(tmpClone, { recursive: true, force: true });
+    } catch {
+      // Best effort: the OS temp cleaner reclaims anything left behind.
+    }
+    tmpClone = "";
+  }
+}
+
+function localSourcesPresent() {
+  if (EDITORS_DIR === "") return false;
+  try {
+    return fs.statSync(path.join(EDITORS_DIR, "vim", "syntax", "vaelshell.vim")).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// Remote self-bootstrap: a standalone copy (e.g. downloaded to /tmp) has no
+// sibling editors/ tree, so shallow-clone this repo into a temp dir and
+// point EDITORS_DIR at its editors/. Returns immediately for a real
+// checkout. --list/--help/--uninstall never reach this (no clone needed).
+function ensureRemoteSources() {
+  if (localSourcesPresent()) return;
+  const ref = envVar("VSH_REF") ?? "dev";
+  tmpClone = fs.mkdtempSync(path.join(os.tmpdir(), "vaelshell-editors-"));
+  const dest = path.join(tmpClone, "repo");
+  console.error(
+    `vaelshell editors installer: fetching sources (git clone --depth 1 --branch ${ref} https://github.com/vaelworks/vaelshell.git)`,
+  );
+  let res;
+  try {
+    res = spawnSync(
+      "git",
+      ["clone", "--depth", "1", "--branch", ref, "--recurse-submodules", "--shallow-submodules", "https://github.com/vaelworks/vaelshell.git", dest],
+      { stdio: "inherit" },
+    );
+  } catch (e) {
+    die(
+      `failed to fetch VaelShell sources (could not run git clone: ${e && e.message ? e.message : e}) — when running standalone, grant subprocess (run) access with 'vjs --allow-all ...' and make sure git is installed`,
+      1,
+    );
+  }
+  if (!res || res.error || res.status !== 0) {
+    die(
+      `failed to fetch VaelShell sources (git clone of branch/tag '${ref}' failed) — check network access, that git is installed, and that VSH_REF names a valid branch or tag`,
+      1,
+    );
+  }
+  EDITORS_DIR = path.join(dest, "editors");
+  if (!localSourcesPresent()) {
+    die("remote clone did not contain editors/vim/syntax/vaelshell.vim — cannot install from it", 1);
+  }
+}
+
+function allTargets() {
+  return ALL_EDITORS.filter((t) => t !== "visual-studio" || IS_WINDOWS);
+}
+
+function addTarget(t) {
+  if (!targets.includes(t)) targets.push(t);
+}
+
+function requireDir(absPath) {
+  let ok = false;
+  try {
+    ok = fs.statSync(absPath).isDirectory() && fs.readdirSync(absPath).length > 0;
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    die(
+      `required source directory '${absPath}' is missing or empty — run 'git submodule update --init --recursive' (or clone with --recursive) and retry`,
+      1,
+    );
+  }
+}
+
+function requireFile(absPath) {
+  let ok = false;
+  try {
+    ok = fs.statSync(absPath).isFile();
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    die(
+      `required source file '${absPath}' is missing — if this checkout is missing submodules, run 'git submodule update --init --recursive' and retry`,
+      1,
+    );
+  }
+}
+
+function validateEditor(editor) {
+  const src = (rel) => path.join(EDITORS_DIR, rel);
+  switch (editor) {
+    case "vscode":
+    case "cursor":
+    case "windsurf":
+    case "vscodium":
+    case "visual-studio":
+    case "jetbrains":
+      requireDir(src("vscode"));
+      requireFile(src("vscode/syntaxes/vaelshell.tmLanguage.json"));
+      break;
+    case "neovim":
+      requireDir(src("neovim"));
+      requireFile(src("neovim/ftdetect/vaelshell.lua"));
+      requireFile(src("neovim/syntax/vaelshell.vim"));
+      requireFile(src("neovim/ftplugin/vaelshell.lua"));
+      break;
+    case "vim":
+      requireDir(src("vim"));
+      requireFile(src("vim/ftdetect/vaelshell.vim"));
+      requireFile(src("vim/syntax/vaelshell.vim"));
+      requireFile(src("vim/ftplugin/vaelshell.vim"));
+      break;
+    case "nano":
+      requireFile(src("nano/vaelshell.nanorc"));
+      break;
+    case "fresh":
+      requireDir(src("fresh"));
+      break;
+    case "ttt":
+      requireFile(src("ttt/vaelshell.tmLanguage.json"));
+      break;
+    case "helix":
+      requireDir(src("tree-sitter"));
+      requireFile(src("tree-sitter/queries/highlights.scm"));
+      requireFile(src("helix/languages.toml"));
+      break;
+    case "sublime":
+    case "bat":
+      requireFile(src("sublime/vaelshell.sublime-syntax"));
+      break;
+    case "emacs":
+      requireFile(src("emacs/vaelshell-ts-mode.el"));
+      break;
+    case "zed":
+      requireDir(src("zed"));
+      break;
+    default:
+      die(`unknown editor: ${editor}`, 2);
+  }
+}
+
+function copyTree(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (entry.name === ".git") continue;
+    const s = path.join(src, entry.name);
+    const d = path.join(dst, entry.name);
+    if (entry.isDirectory()) {
+      copyTree(s, d);
+    } else {
+      fs.copyFileSync(s, d);
+    }
+  }
+}
+
+function installFile(src, dst) {
+  if (dryRun) {
+    if (fs.existsSync(dst) && !force) {
+      console.log(`[dry-run] skip ${dst} (exists; use --force to overwrite)`);
+    } else {
+      console.log(`[dry-run] install-file ${src} -> ${dst}`);
+    }
+    return;
+  }
+  if (fs.existsSync(dst) && !force) {
+    console.log(`skip ${dst} (exists; use --force to overwrite)`);
+    return;
+  }
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  console.log(`installed ${dst}`);
+}
+
+function installDir(src, dst) {
+  if (dryRun) {
+    if (fs.existsSync(dst) && !force) {
+      console.log(`[dry-run] skip ${dst} (exists; use --force to overwrite)`);
+    } else {
+      console.log(`[dry-run] install-dir ${src} -> ${dst}`);
+    }
+    return;
+  }
+  if (fs.existsSync(dst) && !force) {
+    console.log(`skip ${dst} (exists; use --force to overwrite)`);
+    return;
+  }
+  if (fs.existsSync(dst) && force) {
+    fs.rmSync(dst, { recursive: true, force: true });
+  }
+  copyTree(src, dst);
+  console.log(`installed ${dst}`);
+}
+
+function removePath(p) {
+  if (dryRun) {
+    console.log(`[dry-run] remove ${p}`);
+    return;
+  }
+  if (fs.existsSync(p)) {
+    fs.rmSync(p, { recursive: true, force: true });
+    console.log(`removed ${p}`);
+  } else {
+    console.log(`not installed (nothing to remove): ${p}`);
+  }
+}
+
+function removeFile(p) {
+  if (dryRun) {
+    console.log(`[dry-run] remove ${p}`);
+    return;
+  }
+  if (fs.existsSync(p)) {
+    fs.rmSync(p, { force: true });
+    console.log(`removed ${p}`);
+  } else {
+    console.log(`not installed (nothing to remove): ${p}`);
+  }
+}
+
+function printHint(editor, cfg) {
+  const src = (rel) => path.join(EDITORS_DIR, rel);
+  switch (editor) {
+    case "nano":
+      console.log("nano: add this line to ~/.nanorc yourself (the installer does not edit it):");
+      console.log(`  include "${nanoDst}"`);
+      break;
+    case "helix":
+      console.log("helix: merge the language config (not done automatically):");
+      console.log(`  cat "${src("helix/languages.toml")}" >> "${path.join(cfg, "helix", "languages.toml")}"`);
+      console.log("  hx --grammar fetch && hx --grammar build");
+      break;
+    case "bat":
+      console.log("bat: rebuild the syntax cache:");
+      console.log("  bat cache --build");
+      break;
+    case "jetbrains":
+      console.log("jetbrains: in Settings/Preferences -> Editor -> TextMate Bundles, click + and add this exact path:");
+      console.log(`  ${jetbrainsDst}`);
+      break;
+    case "zed":
+      console.log("zed: if the copied work directory is not picked up, use the command palette 'zed: install dev extension' (Extensions panel -> Install Dev Extension) and select:");
+      console.log(`  ${src("zed")}`);
+      break;
+    case "emacs":
+      console.log("emacs: add to your init file:");
+      console.log(`  (add-to-list 'load-path "${path.dirname(emacsDst)}")`);
+      console.log("  (require 'vaelshell-ts-mode)");
+      break;
+    case "vscode":
+    case "cursor":
+    case "windsurf":
+    case "vscodium":
+      console.log(`${editor}: restart the editor (or reload the window) to pick up the extension.`);
+      break;
+    case "visual-studio":
+      console.log("visual-studio: restart Visual Studio to pick up the TextMate bundle.");
+      break;
+    case "sublime":
+      console.log("sublime: restart Sublime Text (or reopen the file) to pick up the syntax.");
+      break;
+    case "fresh":
+      console.log("fresh: restart Fresh to pick up the vaelshell-fresh language package.");
+      break;
+    case "neovim":
+    case "vim":
+      console.log(`${editor}: restart ${editor} (or reopen the file) to pick up filetype/syntax detection.`);
+      break;
+    case "ttt":
+      console.log("ttt: restart TTT and reopen a .vsh/.vshm file to verify highlighting.");
+      break;
+    default:
+      break;
+  }
+}
+
+function installEditor(editor, home, cfg, data) {
+  const src = (rel) => path.join(EDITORS_DIR, rel);
+  switch (editor) {
+    case "vscode":
+      installDir(src("vscode"), path.join(home, ".vscode", "extensions", "vaelshell"));
+      break;
+    case "cursor":
+      installDir(src("vscode"), path.join(home, ".cursor", "extensions", "vaelshell"));
+      break;
+    case "windsurf":
+      installDir(src("vscode"), path.join(home, ".codeium", "windsurf", "extensions", "vaelshell"));
+      break;
+    case "vscodium":
+      installDir(src("vscode"), path.join(home, ".vscode-oss", "extensions", "vaelshell"));
+      break;
+    case "visual-studio":
+      installDir(src("vscode"), path.join(home, ".vs", "Extensions", "vaelshell"));
+      break;
+    case "neovim": {
+      const dst = path.join(cfg, "nvim");
+      installFile(src("neovim/ftdetect/vaelshell.lua"), path.join(dst, "ftdetect", "vaelshell.lua"));
+      installFile(src("neovim/syntax/vaelshell.vim"), path.join(dst, "syntax", "vaelshell.vim"));
+      installFile(src("neovim/ftplugin/vaelshell.lua"), path.join(dst, "ftplugin", "vaelshell.lua"));
+      break;
+    }
+    case "vim": {
+      const dst = IS_WINDOWS ? path.join(home, "vimfiles") : path.join(home, ".vim");
+      installFile(src("vim/ftdetect/vaelshell.vim"), path.join(dst, "ftdetect", "vaelshell.vim"));
+      installFile(src("vim/syntax/vaelshell.vim"), path.join(dst, "syntax", "vaelshell.vim"));
+      installFile(src("vim/ftplugin/vaelshell.vim"), path.join(dst, "ftplugin", "vaelshell.vim"));
+      break;
+    }
+    case "nano":
+      nanoDst = path.join(home, ".nano", "vaelshell.nanorc");
+      installFile(src("nano/vaelshell.nanorc"), nanoDst);
+      break;
+    case "fresh":
+      installDir(src("fresh"), path.join(cfg, "fresh", "packages", "vaelshell-fresh"));
+      break;
+    case "ttt":
+      installFile(src("ttt/vaelshell.tmLanguage.json"), path.join(cfg, "ttt", "grammars", "vaelshell.tmLanguage.json"));
+      break;
+    case "helix":
+      installFile(src("tree-sitter/queries/highlights.scm"), path.join(cfg, "helix", "runtime", "queries", "vaelshell", "highlights.scm"));
+      break;
+    case "sublime":
+      installFile(src("sublime/vaelshell.sublime-syntax"), path.join(sublimeUserDir(home, cfg), "vaelshell.sublime-syntax"));
+      break;
+    case "bat":
+      installFile(src("sublime/vaelshell.sublime-syntax"), path.join(cfg, "bat", "syntaxes", "vaelshell.sublime-syntax"));
+      break;
+    case "emacs":
+      emacsDst = path.join(cfg, "emacs", "lisp", "vaelshell-ts-mode.el");
+      installFile(src("emacs/vaelshell-ts-mode.el"), emacsDst);
+      break;
+    case "zed":
+      installDir(src("zed"), path.join(cfg, "zed", "extensions", "work", "vaelshell"));
+      break;
+    case "jetbrains":
+      jetbrainsDst = path.join(data, "vaelshell", "jetbrains-textmate-bundle");
+      installDir(src("vscode"), jetbrainsDst);
+      break;
+    default:
+      die(`unknown editor: ${editor}`, 2);
+  }
+  printHint(editor, cfg);
+}
+
+function uninstallEditor(editor, home, cfg, data) {
+  switch (editor) {
+    case "vscode":
+      removePath(path.join(home, ".vscode", "extensions", "vaelshell"));
+      break;
+    case "cursor":
+      removePath(path.join(home, ".cursor", "extensions", "vaelshell"));
+      break;
+    case "windsurf":
+      removePath(path.join(home, ".codeium", "windsurf", "extensions", "vaelshell"));
+      break;
+    case "vscodium":
+      removePath(path.join(home, ".vscode-oss", "extensions", "vaelshell"));
+      break;
+    case "visual-studio":
+      removePath(path.join(home, ".vs", "Extensions", "vaelshell"));
+      break;
+    case "neovim": {
+      const dst = path.join(cfg, "nvim");
+      removeFile(path.join(dst, "ftdetect", "vaelshell.lua"));
+      removeFile(path.join(dst, "syntax", "vaelshell.vim"));
+      removeFile(path.join(dst, "ftplugin", "vaelshell.lua"));
+      break;
+    }
+    case "vim": {
+      const dst = IS_WINDOWS ? path.join(home, "vimfiles") : path.join(home, ".vim");
+      removeFile(path.join(dst, "ftdetect", "vaelshell.vim"));
+      removeFile(path.join(dst, "syntax", "vaelshell.vim"));
+      removeFile(path.join(dst, "ftplugin", "vaelshell.vim"));
+      break;
+    }
+    case "nano":
+      removeFile(path.join(home, ".nano", "vaelshell.nanorc"));
+      break;
+    case "fresh":
+      removePath(path.join(cfg, "fresh", "packages", "vaelshell-fresh"));
+      break;
+    case "ttt":
+      removeFile(path.join(cfg, "ttt", "grammars", "vaelshell.tmLanguage.json"));
+      break;
+    case "helix":
+      removeFile(path.join(cfg, "helix", "runtime", "queries", "vaelshell", "highlights.scm"));
+      break;
+    case "sublime":
+      removeFile(path.join(sublimeUserDir(home, cfg), "vaelshell.sublime-syntax"));
+      break;
+    case "bat":
+      removeFile(path.join(cfg, "bat", "syntaxes", "vaelshell.sublime-syntax"));
+      break;
+    case "emacs":
+      removeFile(path.join(cfg, "emacs", "lisp", "vaelshell-ts-mode.el"));
+      break;
+    case "zed":
+      removePath(path.join(cfg, "zed", "extensions", "work", "vaelshell"));
+      break;
+    case "jetbrains":
+      removePath(path.join(data, "vaelshell", "jetbrains-textmate-bundle"));
+      break;
+    default:
+      die(`unknown editor: ${editor}`, 2);
+  }
+}
+
+try {
+  // --- argument parsing -------------------------------------------------------
+  for (const arg of process.argv.slice(2)) {
+    switch (arg) {
+      case "--list":
+        wantList = true;
+        break;
+      case "--help":
+      case "-h":
+        wantHelp = true;
+        break;
+      case "--all":
+        wantAll = true;
+        break;
+      case "--dry-run":
+      case "-n":
+        dryRun = true;
+        break;
+      case "--uninstall":
+        uninstall = true;
+        break;
+      case "--force":
+        force = true;
+        break;
+      default:
+        if (arg.startsWith("-")) {
+          console.error(`error: unknown option: ${arg}`);
+          console.error(usage());
+          fail(2);
+        }
+        if (!ALL_EDITORS.includes(arg)) {
+          console.error(`error: unknown editor: ${arg}`);
+          console.error(`supported editors: ${ALL_EDITORS.join(" ")}`);
+          fail(2);
+        }
+        addTarget(arg);
+    }
+  }
+
+  if (wantHelp) {
+    console.log(usage());
+    fail(0);
+  }
+
+  if (wantList) {
+    printList();
+    fail(0);
+  }
+
+  if (wantAll) {
+    for (const t of allTargets()) addTarget(t);
+  }
+
+  if (targets.length === 0) {
+    console.error("error: no editor specified (use --list, --all, or name one or more editors)");
+    console.error(usage());
+    fail(2);
+  }
+
+  const home = homeDir();
+  if (!home) {
+    die("cannot determine home directory (HOME/USERPROFILE unset)", 1);
+  }
+  const cfg = configHome(home);
+  const data = dataHome(home);
+
+  // Validate every source up front so a missing submodule fails cleanly
+  // before anything is installed. Uninstall needs no sources (and never
+  // clones); --list/--help have already returned above without cloning.
+  if (!uninstall) {
+    ensureRemoteSources();
+    for (const editor of targets) validateEditor(editor);
+  }
+
+  for (const editor of targets) {
+    if (uninstall) {
+      uninstallEditor(editor, home, cfg, data);
+    } else {
+      installEditor(editor, home, cfg, data);
+    }
+  }
+} catch (e) {
+  if (!(e instanceof Done)) throw e;
+} finally {
+  cleanupTmpClone();
+}

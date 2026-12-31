@@ -1,20 +1,20 @@
 ---
 title: Editor Setup and LSP
-description: Connect VS Code and forks, Fresh, TTT, GNU Nano, Neovim, classic Vim/vi, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, and Emacs to vsh lsp — including remote one-liner editor installers and the standalone Tree-sitter, Sublime-syntax, and TextMate grammars.
+description: Connect VS Code and forks, Fresh, TTT, GNU Nano, Neovim, classic Vim/vi, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, OpenIDEA, and Emacs to vsh lsp — including remote one-liner editor installers and the standalone Tree-sitter, Sublime-syntax, and TextMate grammars.
 ---
 
 # Configure editor support
 
-The language server is the `vsh lsp` stdio process. VaelShell ships thirteen editor packages
+The language server is the `vsh lsp` stdio process. VaelShell ships fourteen editor packages
 under `editors/` in the source checkout: VS Code and forks, Fresh, TTT, GNU Nano, Neovim,
-classic Vim, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, and Emacs (plus the
+classic Vim, Zed, JetBrains IDEs, Visual Studio, Helix, Sublime Text, OpenIDEA, and Emacs (plus the
 standalone Tree-sitter grammar they reuse). Make sure the `vsh` executable is on the editor's
-`PATH` (or configure its absolute path), then associate `.vsh` and `.vshm` files with the
+`PATH` (or configure its absolute path), then associate `.vsh`, `.vash`, and `.vshm` files with the
 VaelShell language. GNU Nano is highlighting-only (and the installer's Visual Studio copy is
 too — the full VSIX gives `vsh lsp`); the other packages also wire up `vsh lsp` (or, for
 classic Vim, an optional LSP plugin you add yourself).
 
-Six packages live in standalone `vaelworks/*` repos, vendored into the main checkout as git
+Eight packages live in standalone `vaelworks/*` repos, vendored into the main checkout as git
 submodules:
 
 | Standalone repo | In-tree path | What it provides |
@@ -25,11 +25,13 @@ submodules:
 | [`vaelworks/vaelshell.nvim`](https://github.com/vaelworks/vaelshell.nvim) | `editors/neovim` | Neovim plugin (`ftdetect`, syntax, `ftplugin` starting `vsh lsp`) |
 | [`vaelworks/zed-vaelshell`](https://github.com/vaelworks/zed-vaelshell) | `editors/zed` | Zed dev extension registering `vaelshell` + `vaelshell-lsp` |
 | [`vaelworks/fresh-vaelshell`](https://github.com/vaelworks/fresh-vaelshell) | `editors/fresh` | Fresh language pack (Sublime-syntax grammar, `vsh lsp` with `autoStart`) |
+| [`vaelworks/sublime-vaelshell`](https://github.com/vaelworks/sublime-vaelshell) | `editors/sublime` | Sublime Text package (standalone repo): Sublime-syntax grammar at the repo root (`vaelshell.sublime-syntax`, also driving `bat`/`delta`) plus `vsh lsp` via the LSP package |
+| [`vaelworks/openidea-vaelshell`](https://github.com/vaelworks/openidea-vaelshell) | `editors/openidea` | OpenIDEA plugin: `.vsh`/`.vash`/`.vshm` language definition, snippets, file templates, and `vsh lsp` (optional `process:vsh` capability) |
 
 Clone with `git clone --recursive` (or run `git submodule update --init` after a plain clone)
 to populate the submodules — or clone a standalone repo directly and point your editor at that
 checkout instead. The remaining `editors/*` integrations (TTT, GNU Nano, classic Vim,
-JetBrains, Helix, Sublime, and Emacs) are lightweight in-tree configs reusing the existing
+JetBrains, Helix, and Emacs) are lightweight in-tree configs reusing the existing
 TextMate, Sublime Syntax, and Tree-sitter grammars plus `vsh lsp`.
 
 ## Install everything with one command — locally or remotely
@@ -51,28 +53,34 @@ with no sibling `editors/` sources, they shallow-clone this repo
 (`git clone --depth 1 --branch <ref> --recurse-submodules --shallow-submodules`, ref from
 `VSH_REF`, default `dev` — set it to a tag to pin a version) into a temp directory, install
 from the clone, and remove it on exit. Requires `git` on `PATH` and network access;
-`--list`/`--help`/`--uninstall` never clone, so they work offline even when piped:
+`--list`/`--help`/`--uninstall` never clone, so they work offline even when piped. The
+one-liners below lead with the short hosted URLs at `https://vaelshell.com/editors/install.sh`,
+`https://vaelshell.com/editors/install.ps1`, `https://vaelshell.com/editors/install.vjs`, and
+`https://vaelshell.com/editors/install.vsh`; they mirror
+`raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.*` (i.e.
+`https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh` and siblings),
+served from the `dev` branch of `vaelworks/vaelshell`:
 
 ```sh
 # Bash (Linux / macOS) — targets are passed after `bash -s --`
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- vscode neovim vim
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | bash -s -- --all
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.sh | VSH_REF=dev bash -s -- vscode   # pin branch/tag
+curl -fsSL https://vaelshell.com/editors/install.sh | bash -s -- vscode neovim vim
+curl -fsSL https://vaelshell.com/editors/install.sh | bash -s -- --all
+curl -fsSL https://vaelshell.com/editors/install.sh | VSH_REF=dev bash -s -- vscode   # pin branch/tag
 
 # VaelJS (vjs) — direct zero-curl one-liner (--allow-remote fetches the URL;
 # --allow-all grants the fs/env/sys/run access needed for the git clone):
-vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode neovim vim
-VSH_REF=dev vjs --allow-remote --allow-all https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs vscode   # pin branch/tag
+vjs --allow-remote --allow-all https://vaelshell.com/editors/install.vjs vscode neovim vim
+VSH_REF=dev vjs --allow-remote --allow-all https://vaelshell.com/editors/install.vjs vscode   # pin branch/tag
 # Fallback (download first, then run the local copy):
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vjs -o /tmp/vsh-install.vjs
+curl -fsSL https://vaelshell.com/editors/install.vjs -o /tmp/vsh-install.vjs
 vjs --allow-all /tmp/vsh-install.vjs vscode neovim
 
 # VaelShell (vsh):
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh -o /tmp/vsh-install.vsh
+curl -fsSL https://vaelshell.com/editors/install.vsh -o /tmp/vsh-install.vsh
 vsh --clean /tmp/vsh-install.vsh vscode neovim
 # Or piped straight into `vsh -` / `vsh -s` (stdin script execution; args after `--` are the script's):
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh - vscode neovim vim
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh -s -- --dry-run vscode
+curl -fsSL https://vaelshell.com/editors/install.vsh | vsh - vscode neovim vim
+curl -fsSL https://vaelshell.com/editors/install.vsh | vsh -s -- --dry-run vscode
 ```
 
 ```powershell
@@ -80,10 +88,10 @@ curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/ins
 # arguments, so pass targets via $env:VSH_EDITORS (comma/space separated;
 # flags such as --dry-run/--force work there too):
 $env:VSH_EDITORS = 'vscode,visual-studio'
-irm https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.ps1 | iex
+irm https://vaelshell.com/editors/install.ps1 | iex
 # Pin a branch/tag in the same session:  $env:VSH_REF = 'dev'
 # Or download & run, which accepts flags directly:
-irm https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.ps1 -OutFile install-editors.ps1
+irm https://vaelshell.com/editors/install.ps1 -OutFile install-editors.ps1
 .\install-editors.ps1 vscode visual-studio --dry-run
 ```
 
@@ -160,7 +168,7 @@ cp -r editors/fresh ~/.config/fresh/packages/vaelshell-fresh
 ln -s "$PWD/editors/fresh" ~/.config/fresh/packages/vaelshell-fresh
 ```
 
-Restart Fresh and open a `.vsh` or `.vshm` file (or a file starting with
+Restart Fresh and open a `.vsh`, `.vash`, or `.vshm` file (or a file starting with
 `#!/usr/bin/env vsh`); the server starts automatically. The manifest entries that matter are
 `fresh.grammar` → `grammars/vaelshell.sublime-syntax`, `fresh.language`, and `fresh.lsp` →
 `{ "command": "vsh", "args": ["lsp"], "autoStart": true }`.
@@ -168,7 +176,7 @@ Restart Fresh and open a `.vsh` or `.vshm` file (or a file starting with
 ## 4. TTT (`editors/ttt`, eugenioenko/ttt)
 
 TTT reuses a synced copy of the TextMate grammar (`vaelshell.tmLanguage.json`,
-`scopeName: "source.vsh"`, `fileTypes: ["vsh", "vshm"]`). Copy or symlink it into TTT's
+`scopeName: "source.vsh"`, `fileTypes: ["vsh", "vash", "vshm"]`). Copy or symlink it into TTT's
 grammars directory:
 
 ```sh
@@ -178,7 +186,7 @@ ln -s "$PWD/editors/ttt/vaelshell.tmLanguage.json" ~/.config/ttt/grammars/vaelsh
 ```
 
 Or reference it by path in TTT's language/grammar registration (`"language": "vaelshell"`,
-`"scopeName": "source.vsh"`, `"extensions": ["vsh", "vshm"]`). Then register the language
+`"scopeName": "source.vsh"`, `"extensions": ["vsh", "vash", "vshm"]`). Then register the language
 server named `vaelshell-lsp` (always the `vsh` binary with the `lsp` argument):
 
 ```json
@@ -194,7 +202,7 @@ server named `vaelshell-lsp` (always the `vsh` binary with the `lsp` argument):
 ```
 
 Adapt the exact key names to your TTT version's settings schema if they differ. Restart TTT
-and open a `.vsh` file to verify highlighting, diagnostics, completion, hover, and symbols.
+and open a `.vsh`/`.vash` file to verify highlighting, diagnostics, completion, hover, and symbols.
 
 ## 5. GNU Nano (`editors/nano`)
 
@@ -207,14 +215,14 @@ cp editors/nano/vaelshell.nanorc ~/.nano/vaelshell.nanorc
 printf '%s\n' 'include "~/.nano/vaelshell.nanorc"' >> ~/.nanorc
 ```
 
-The syntax covers `.vsh`/`.vshm` files and `#!/usr/bin/env vsh` shebangs: keywords, types,
+The syntax covers `.vsh`/`.vash`/`.vshm` files and `#!/usr/bin/env vsh` shebangs: keywords, types,
 attributes (`@help`, `@example`, `@alias`, `@index`, `@in`, `@desc`, `@tab`), reserved globals,
 `$vars`, numbers/durations, operators, flags, strings, heredoc openers, and comments. Then
 open a script with `nano script.vsh`.
 
 ## 6. Neovim (`editors/neovim`)
 
-The package provides `ftdetect/vaelshell.lua` (`.vsh`/`.vshm` and the `vsh` shebang →
+The package provides `ftdetect/vaelshell.lua` (`.vsh`/`.vash`/`.vshm` and the `vsh` shebang →
 `vaelshell` filetype), a full `syntax/vaelshell.vim`, and `ftplugin/vaelshell.lua`
 (`commentstring = "// %s"`, 2-space `shiftwidth`/`tabstop`, and `vim.lsp.start` for `vsh lsp`
 with `module.vshm`/`.git` as the project root). With lazy.nvim:
@@ -240,6 +248,7 @@ The equivalent inline snippet, if you prefer configuring the built-in LSP client
 vim.filetype.add({
   extension = {
     vsh = "vaelshell",
+    vash = "vaelshell",
     vshm = "vaelshell",
   },
 })
@@ -261,7 +270,7 @@ If your executable is not on `PATH`, replace `"vsh"` with its absolute path.
 ## 7. Classic Vim / vi (`editors/vim`)
 
 Classic Vim gets pure-Vimscript (no Lua) support from `editors/vim/`: `ftdetect` mapping
-`*.vsh`/`*.vshm` and the `^#!.*\bvsh\b` shebang (written in Vimscript regex as
+`*.vsh`/`*.vash`/`*.vshm` and the `^#!.*\bvsh\b` shebang (written in Vimscript regex as
 `^#!.*\<vsh\>`, since `\b` means a literal backspace in Vim) to the `vaelshell` filetype
 via `autocmd BufRead,BufNewFile … setfiletype vaelshell`, the same full
 `syntax/vaelshell.vim` as Neovim (a verbatim copy — keep the two in sync:
@@ -277,7 +286,7 @@ cp editors/vim/ftplugin/vaelshell.vim  ~/.vim/ftplugin/
 # or: editors/install.sh vim   (preview first with: editors/install.sh --dry-run vim)
 ```
 
-Restart Vim and open a `.vsh`/`.vshm` file (or a `#!/usr/bin/env vsh` script) to verify. To
+Restart Vim and open a `.vsh`/`.vash`/`.vshm` file (or a `#!/usr/bin/env vsh` script) to verify. To
 uninstall, delete the three `vaelshell.vim` files again, or run
 `editors/install.sh --uninstall vim`.
 
@@ -326,7 +335,7 @@ Vim (the common case on modern Linux distributions and macOS), `vi` **is** Vim a
 ## 8. Zed (`editors/zed`)
 
 The package is a Zed dev extension: `extension.toml` registers the `vaelshell` language and
-the `vaelshell-lsp` server, and `languages/vaelshell/config.toml` declares the `vsh`/`vshm`
+the `vaelshell-lsp` server, and `languages/vaelshell/config.toml` declares the `vsh`/`vash`/`vshm`
 path suffixes, the `^#!.*\bvsh\b` first-line pattern, `//` line comments, brackets, and
 autoclose rules. Install it as a dev extension:
 
@@ -359,7 +368,7 @@ Extension") and select the `editors/zed` directory. Wire up `vsh lsp` in Zed `se
 
 If your Zed version uses the older `language_servers` settings shape, use
 `{ "language_servers": { "vaelshell-lsp": { "command": "vsh", "args": ["lsp"] } } }` instead.
-Either way the server started is `vsh lsp` (no TCP port); restart Zed and open a `.vsh` file
+Either way the server started is `vsh lsp` (no TCP port); restart Zed and open a `.vsh`/`.vash` file
 to verify.
 
 ## 9. JetBrains IDEs (`editors/jetbrains`)
@@ -372,15 +381,15 @@ each; only the IDE name and some settings labels differ):
    **Settings/Preferences → Editor → TextMate Bundles → `+`/Add…** and select the
    `editors/vscode/` directory (the folder containing `package.json`, not `syntaxes/` and not
    the grammar file). **Apply/OK** and restart (or reopen the file). That bundle's
-   `package.json` already declares the `vaelshell` language (`.vsh`/`.vshm`,
+   `package.json` already declares the `vaelshell` language (`.vsh`/`.vash`/`.vshm`,
    `firstLine: "^#!.*\\bvsh\\b"`) and grammar `syntaxes/vaelshell.tmLanguage.json`
    (`scopeName: "source.vsh"`).
 2. **LSP — LSP4IJ.** Install **LSP4IJ** (by Red Hat) from the Marketplace, then register a
    generic language server under **Settings/Preferences → Languages & Frameworks → Language
    Servers → `+`**: name it e.g. `vaelshell-lsp`, set the command to `vsh lsp` (or the
    absolute path to `vsh`/`vsh.exe` plus `lsp` if `vsh` is not on the IDE's `PATH`), leave
-   the working directory at `$ProjectFileDir$`, and add the file-extension mappings `vsh`
-   and `vshm`. Open a `.vsh` file to verify diagnostics, completions, hover, and symbols.
+   the working directory at `$ProjectFileDir$`, and add the file-extension mappings `vsh`,
+   `vash`, and `vshm`. Open a `.vsh`/`.vash` file to verify diagnostics, completions, hover, and symbols.
 
 ## 10. Visual Studio 2022/2026 (`editors/visual-studio`)
 
@@ -405,7 +414,7 @@ Copy-Item -Recurse -Force .\editors\vscode\* $dest
 Equivalent one-liners: in cmd, `xcopy /E /Y /I editors\vscode\* %USERPROFILE%\.vs\Extensions\vaelshell\`;
 in `vsh`, `cp-all("editors/vscode", "$host.HOME/.vs/Extensions/vaelshell")` after
 `import std/fs`. Highlighting then comes from the bundle's `package.json` (`vaelshell`
-language, `.vsh`/`.vshm`, `firstLine: "^#!.*\\bvsh\\b"`, grammar
+language, `.vsh`/`.vash`/`.vshm`, `firstLine: "^#!.*\\bvsh\\b"`, grammar
 `syntaxes/vaelshell.tmLanguage.json`, scope `source.vsh`). The TextMate-only copy does not
 start `vsh lsp` via Visual Studio's native TextMate support — use the VSIX above (or VS
 Code or another editor) for diagnostics/completion.
@@ -436,7 +445,7 @@ args = ["lsp"]
 [[language]]
 name = "vaelshell"
 scope = "source.vsh"
-file-types = ["vsh", "vshm"]
+file-types = ["vsh", "vash", "vshm"]
 shebangs = ["vsh"]
 comment-token = "//"
 grammar = "vaelshell"
@@ -447,15 +456,19 @@ name = "vaelshell"
 source = { git = "https://github.com/vaelworks/tree-sitter-vaelshell", rev = "3860f06c699d2eafa66b967ecfacea210a6c7c4a" }
 ```
 
-Restart Helix and open a `.vsh`/`.vshm` file to verify; `vsh lsp` then provides diagnostics,
+Restart Helix and open a `.vsh`/`.vash`/`.vshm` file to verify; `vsh lsp` then provides diagnostics,
 completions, hover, and document symbols. To move to a newer grammar rev, bump `rev`,
 re-run `hx --grammar fetch && hx --grammar build`, and re-copy `highlights.scm`.
 
 ## 12. Sublime Text, `bat` & `delta` (`editors/sublime`)
 
-Copy `editors/sublime/vaelshell.sublime-syntax` (a verbatim copy of
-`editors/fresh/grammars/vaelshell.sublime-syntax`; `file_extensions: [vsh, vshm]`,
-`scope: source.vsh`) into `Packages/User/` — via **Preferences → Browse Packages…** — e.g.
+Sublime Text support lives in the standalone
+[`vaelworks/sublime-vaelshell`](https://github.com/vaelworks/sublime-vaelshell) repo,
+vendored here as the `editors/sublime` submodule (the syntax file sits at that repo's root,
+ready for Sublime Package Control). Copy `editors/sublime/vaelshell.sublime-syntax` (a
+verbatim copy of `editors/fresh/grammars/vaelshell.sublime-syntax`;
+`file_extensions: [vsh, vash, vshm]`, `scope: source.vsh`) into `Packages/User/` — via
+**Preferences → Browse Packages…** — or clone the standalone repo and copy from there, e.g.
 on Linux:
 
 ```sh
@@ -463,7 +476,7 @@ cp editors/sublime/vaelshell.sublime-syntax \
   ~/.config/sublime-text/Packages/User/
 ```
 
-Restart Sublime Text (or reopen the file) and open a `.vsh`/`.vshm` file. For LSP, install
+Restart Sublime Text (or reopen the file) and open a `.vsh`/`.vash`/`.vshm` file. For LSP, install
 the **LSP** package from Package Control and add to **Preferences → Package Settings → LSP →
 Settings** (`LSP.sublime-settings`):
 
@@ -506,7 +519,7 @@ ln -s "$PWD/editors/emacs/vaelshell-ts-mode.el" ~/.config/emacs/lisp/vaelshell-t
 (require 'vaelshell-ts-mode)
 ```
 
-Opening a `.vsh`/`.vshm` file (or an extensionless `#!/usr/bin/env vsh` script, via
+Opening a `.vsh`/`.vash`/`.vshm` file (or an extensionless `#!/usr/bin/env vsh` script, via
 `interpreter-mode-alist`) activates `vaelshell-ts-mode` (`//` line comments,
 `/* ... */` block comments). The mode registers the `vaelshell` Tree-sitter grammar source
 in `treesit-language-source-alist` (pinned to the same rev as Helix):
@@ -527,6 +540,21 @@ loaded; start it automatically with:
 (add-hook 'vaelshell-ts-mode-hook #'eglot-ensure)
 ```
 
+## 14. OpenIDEA (`editors/openidea`)
+
+OpenIDEA support lives in the standalone
+[`vaelworks/openidea-vaelshell`](https://github.com/vaelworks/openidea-vaelshell) repo,
+vendored here as the `editors/openidea` submodule: a data-only plugin providing a
+`.vsh`/`.vash`/`.vshm` language definition (`languages/vaelshell.toml`, including
+extensionless `#!/usr/bin/env vsh` shebangs), snippets, file templates (**New › VaelShell
+Script** / **New › VaelShell Module**), and `vsh lsp` integration (diagnostics, completion,
+hover, document symbols; the server is rooted at `.vshrc` or `.git`). The plugin asks for one
+optional capability, `process:vsh`, which starts `vsh lsp`; approve it under
+**Settings › Plugins › VaelShell** (without it you keep file detection, snippets, and
+templates). To link it for local testing, install the `openidea-plugin` tool and run
+`openidea-plugin link` from the plugin repo root (then refresh under
+**Settings › Plugins**), or validate the package with `openidea-plugin check .`.
+
 ## The TextMate and Tree-sitter grammars
 
 `editors/vscode/syntaxes/vaelshell.tmLanguage.json` is a standard JSON TextMate grammar with
@@ -541,5 +569,5 @@ VaelShell source checkout when updating the language syntax.
 Separately, the standalone Tree-sitter grammar
 ([`vaelworks/tree-sitter-vaelshell`](https://github.com/vaelworks/tree-sitter-vaelshell),
 vendored at `editors/tree-sitter`) provides `grammar.js`, a committed generated
-`src/parser.c`, `queries/highlights.scm`, and corpus tests for `source.vsh` / `vsh`/`vshm`;
+`src/parser.c`, `queries/highlights.scm`, and corpus tests for `source.vsh` / `vsh`/`vash`/`vshm`;
 it is pinned by Zed and reused by Helix and Emacs above (and by Neovim via nvim-treesitter).

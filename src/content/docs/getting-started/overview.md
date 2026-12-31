@@ -3,7 +3,7 @@ title: Overview
 description: VaelShell's design, workspace, and current milestones.
 ---
 
-VaelShell (`vsh`) is a C/TypeScript-flavored shell and scripting language built in [Blood](https://github.com/anomalyco/blood). It combines shell-style command invocation, pipelines, and redirection with typed values, records, functions, and structured error handling.
+VaelShell (`vsh`) is a C/TypeScript-flavored shell and scripting language built in [Blood](https://github.com/anomalyco/blood). It combines shell-style command invocation, pipelines, and redirection with typed values, records, functions, and structured error handling. Scripts use the `.vsh` or `.vash` extension (`.vash` avoids collisions with shader files and V scripts), and modules use `.vshm`.
 
 ## Design goals
 

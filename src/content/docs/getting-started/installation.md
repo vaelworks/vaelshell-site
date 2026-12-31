@@ -1,7 +1,45 @@
 ---
 title: Installation
-description: Build VaelShell from source with Blood, verify vsh, and run scripts by shebang.
+description: Install a prebuilt VaelShell binary with the hosted one-liners, or build from source with Blood, verify vsh, and run scripts by shebang.
 ---
+
+## Install prebuilt binary
+
+The fastest way to get `vsh` is the prebuilt-binary installer hosted at `https://vaelshell.com/`. Pick whichever runtime you already have — all four installers are equivalent:
+
+```sh
+# Bash (Linux / macOS; also Git Bash on Windows) — targets/options go after `bash -s --`
+curl -fsSL https://vaelshell.com/install.sh | bash -s --
+```
+
+```powershell
+# PowerShell (Windows PowerShell 5.1+ or pwsh 7+)
+irm https://vaelshell.com/install.ps1 | iex
+```
+
+```sh
+# VaelJS (vjs) — --allow-remote fetches the script from the https:// URL;
+# --allow-all grants the fs/env/sys/run access the installer needs
+vjs --allow-remote --allow-all https://vaelshell.com/install.vjs
+```
+
+```sh
+# VaelShell itself
+curl -fsSL https://vaelshell.com/install.vsh | vsh -
+```
+
+The installers download the release archive for your platform over HTTPS (TLS 1.2+) only, verify its **SHA-256** against `SHA256SUMS.txt` **before extraction**, and place only the `vsh` binary atomically into the install directory. They never mutate shell profiles (no edits to `.bashrc`, `.zshrc`, `.profile`, …) — at most they print a `PATH` hint.
+
+Standard controls (environment variables are overridden by the equivalent CLI flags where present; in PowerShell scripts the switches are `-Check` / `-SelfTest`):
+
+- `VSH_VERSION` — pin an exact release tag (e.g. `v0.1.0`); it beats the hosted `latest.txt` at `https://vaelshell.com/latest.txt`, which is the default version source.
+- `VSH_INSTALL_DIR` > `XDG_BIN_HOME` > `~/.local/bin` (Linux/macOS) or `%LOCALAPPDATA%\Programs\bin` (Windows) — where `vsh` is installed.
+- `ARCH` > `VSH_ARCH` — force the target architecture (`amd64`/`arm64`); otherwise the host architecture is detected.
+- `VSH_LIBC=gnu|musl` — on Linux, choose the glibc (`gnu`) or fully static musl (`musl`) build; otherwise the libc is detected.
+- `--check` / `-Check` — print the archive this machine would install, with no network access and no changes.
+- `--self-test` / `-SelfTest` — run the installer's offline self-tests (no network), covering the same SHA-256 verification, HTTPS-only, and no-shell-profile-mutation guarantees.
+
+VaelShell scripts use the `.vsh` or `.vash` extension — `.vash` avoids collisions with shader files and V scripts — and modules use `.vshm`.
 
 ## Build from source
 

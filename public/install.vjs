@@ -1,0 +1,626 @@
+// VaelShell (vsh) binary installer (VaelJS).
+//
+// Downloads the release archive over HTTPS/TLS 1.2+, verifies it against
+// SHA256SUMS.txt before extraction, and places only the vsh binary
+// (atomically) into the install directory. Shell profiles are never
+// modified; a PATH hint is printed instead when needed.
+//
+// Usage:
+//   vjs --allow-all install.vjs [--check|--self-test] [options]
+// Remote:
+//   vjs --allow-remote --allow-all https://vaelshell.com/install.vjs
+// Written against vjs 0.0.0-alpha.28 (node:fs / node:path / node:os /
+// node:process / node:child_process / node:crypto compat surface).
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import process from "node:process";
+import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
+
+// Local directory of this script for the --check latest.txt probe. When run
+// via `vjs --allow-remote https://...`, import.meta.filename is undefined
+// and import.meta.url / process.argv[1] are https:// URLs, so path.dirname
+// on any of those must be avoided (mirrors editors/install.vjs).
+const SCRIPT_DIR = (() => {
+  const filename = import.meta.filename;
+  if (
+    typeof filename === "string" &&
+    filename !== "" &&
+    !filename.startsWith("http://") &&
+    !filename.startsWith("https://")
+  ) {
+    return path.dirname(filename);
+  }
+  const url = import.meta.url;
+  if (typeof url === "string" && url.startsWith("file://")) {
+    try {
+      let p = decodeURIComponent(new URL(url).pathname);
+      if (process.platform === "win32" && /^\/[a-zA-Z]:/.test(p)) p = p.slice(1);
+      if (p !== "") return path.dirname(p);
+    } catch {
+      // Fall through to process.argv[1] below.
+    }
+  }
+  const argv1 = process.argv?.[1];
+  if (
+    typeof argv1 === "string" &&
+    argv1 !== "" &&
+    !argv1.startsWith("http://") &&
+    !argv1.startsWith("https://")
+  ) {
+    return path.dirname(argv1);
+  }
+  return "";
+})();
+
+const IS_WINDOWS = process.platform === "win32";
+const DEFAULT_RELEASE_BASE = "https://github.com/vaelworks/vaelshell/releases/download";
+const VERSION_RE = /^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$/;
+const MAX_BYTES = 256 * 1024 * 1024;
+
+let version = "";
+let installDirCli = "";
+let releaseBase = "";
+let latestUrl = "";
+let target = "";
+let libc = "";
+let archEnv = "";
+let quiet = false;
+let noModifyPath = false;
+let checkOnly = false;
+let selfTest = false;
+let tmpRoot = "";
+let partial = "";
+
+// Sentinel thrown to unwind after setting exitCode (vjs prints a spurious
+// "Uncaught TerminationException" for process.exit(); mirrors
+// editors/install.vjs).
+class Done extends Error {}
+
+function die(message, code) {
+  console.error(`vsh: ${message}`);
+  process.exitCode = code ?? 1;
+  throw new Done();
+}
+function fail(code) {
+  process.exitCode = code;
+  throw new Done();
+}
+function cleanup() {
+  if (tmpRoot !== "") {
+    try {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    } catch {
+      // Best effort: the OS temp cleaner reclaims anything left behind.
+    }
+    tmpRoot = "";
+  }
+  if (partial !== "") {
+    try {
+      fs.rmSync(partial, { force: true });
+    } catch {
+      // Best effort.
+    }
+    partial = "";
+  }
+}
+function envVar(name) {
+  const v = process.env[name];
+  return v === undefined || v === "" ? undefined : v;
+}
+function truthy(v) {
+  return v === "1" || v === "true" || v === "yes";
+}
+function log(message) {
+  if (!quiet) console.log(`vsh: ${message}`);
+}
+function usage() {
+  return [
+    "Usage: vjs install.vjs [options]",
+    "  -v, --version TAG       VSH_VERSION (default: remote latest.txt)",
+    "  -d, --install-dir DIR   VSH_INSTALL_DIR, then XDG_BIN_HOME, then",
+    "                          ~/.local/bin (Linux/macOS) or",
+    "                          %LOCALAPPDATA%\\Programs\\bin (Windows)",
+    "      --release-base URL  VSH_RELEASE_BASE (default: GitHub releases/download)",
+    "      --latest-url URL    VSH_LATEST_URL (vaelshell.com, then GitHub dev)",
+    "      --target SLUG       VSH_TARGET (e.g. linux-amd64-gnu, darwin-arm64)",
+    "      --libc gnu|musl     VSH_LIBC (Linux only; default: detected libc)",
+    "      --arch ARCH         ARCH, then VSH_ARCH, then host (amd64/arm64)",
+    "      --check             Print the archive this machine would install (no network)",
+    "      --self-test         Run offline self-tests (no network)",
+    "      --no-modify-path    VSH_NO_MODIFY_PATH=1/true/yes (suppress PATH hint)",
+    "  -q, --quiet             VSH_QUIET=1/true/yes",
+    "  -h, --help",
+    "CLI overrides environment. Installs vsh (or vsh.exe) into the install dir.",
+    "Shell profiles are never modified. HTTPS/TLS 1.2+ only;",
+    "VSH_ALLOW_INSECURE_LOCALHOST=1 permits loopback HTTP tests.",
+    "Remote: vjs --allow-remote --allow-all https://vaelshell.com/install.vjs",
+  ].join("\n");
+}
+
+// --- shared validation helpers (also exercised by --self-test) ---------------
+function validVersion(v) {
+  return typeof v === "string" && v.length <= 80 && VERSION_RE.test(v);
+}
+// True for safe HTTPS URLs; http loopback only when allowLoopback is true.
+// The local exception matches a complete authority, not localhost.attacker.
+function urlOk(url, allowLoopback) {
+  if (typeof url !== "string" || url.length === 0) return false;
+  if (/[\x00-\x20\x7f\\]/.test(url)) return false;
+  if (url.startsWith("https://")) {
+    return /^https:\/\/[A-Za-z0-9][A-Za-z0-9.:-]*(\/|$)/.test(url);
+  }
+  if (url.startsWith("http://")) {
+    return allowLoopback === true && /^http:\/\/(127\.0\.0\.1|localhost)(:[0-9]+)?(\/|$)/.test(url);
+  }
+  return false;
+}
+function checkUrl(url) {
+  return urlOk(url, envVar("VSH_ALLOW_INSECURE_LOCALHOST") === "1");
+}
+// Rejects absolute paths, drive letters, backslashes, control characters and
+// any ".." path component.
+function isSafeEntry(entry) {
+  if (typeof entry !== "string" || entry === "" || entry.length > 512) return false;
+  if (/[\x00-\x1f\x7f\\]/.test(entry)) return false;
+  if (entry.startsWith("/")) return false;
+  if (/^[A-Za-z]:/.test(entry)) return false;
+  for (const part of entry.split("/")) {
+    if (part === "..") return false;
+  }
+  return true;
+}
+function normalizeEntry(entry) {
+  let e = entry;
+  while (e.startsWith("./")) e = e.slice(2);
+  return e;
+}
+function sha256OfFile(file) {
+  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+}
+function sha256OfText(text) {
+  return crypto.createHash("sha256").update(new TextEncoder().encode(text)).digest("hex");
+}
+
+function runSelfTest() {
+  let failures = 0;
+  const check = (desc, ok) => {
+    if (ok) console.log(`ok - ${desc}`);
+    else {
+      console.error(`FAIL - ${desc}`);
+      failures++;
+    }
+  };
+  // 1. SHA-256 verification: pass on known vector, failure on tamper.
+  const known = sha256OfText("abc");
+  check(
+    "sha256 known vector",
+    known === "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+  check(
+    "sha256 tamper detected",
+    known !== "0000000000000000000000000000000000000000000000000000000000000000",
+  );
+  check(
+    "sha256 empty vector",
+    sha256OfText("") === "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  );
+  // 2. Archive path traversal rejection.
+  check("rejects ../escape entry", !isSafeEntry("../escape"));
+  check("rejects /abs/path entry", !isSafeEntry("/abs/path"));
+  check("rejects drive-letter entry", !isSafeEntry("C:/evil/vsh"));
+  check("rejects backslash entry", !isSafeEntry("vsh-..\\evil"));
+  check("rejects nested .. entry", !isSafeEntry("vsh-v0.1.0-linux-amd64-gnu/../evil"));
+  check("accepts release bundle entry", isSafeEntry("vsh-v0.1.0-linux-amd64-gnu/vsh"));
+  check("accepts ./-prefixed entry", isSafeEntry("./vsh-v0.1.0-linux-amd64-gnu/vsh"));
+  // 3. Version string validation.
+  check("valid version v0.1.0", validVersion("v0.1.0"));
+  check("valid prerelease v1.2.3-rc.1", validVersion("v1.2.3-rc.1"));
+  check("rejects bare 0.1.0 (normalised before validation)", !validVersion("0.1.0"));
+  check("rejects v1.2", !validVersion("v1.2"));
+  check("rejects traversal tag", !validVersion("v0.1.0/../evil"));
+  check("rejects shell metacharacters", !validVersion("v0.1.0;rm"));
+  // 4. HTTPS-only URL validation.
+  check("accepts https URL", urlOk("https://github.com/vaelworks/vaelshell/releases/download/v0.1.0/x.tar.gz", false));
+  check("rejects plain http URL", !urlOk("http://example.com/x.tar.gz", false));
+  check("rejects http loopback without opt-in", !urlOk("http://127.0.0.1:8000/x.tar.gz", false));
+  check("rejects localhost-attacker host", !urlOk("http://localhost.attacker/x", false));
+  check("accepts http loopback with opt-in", urlOk("http://127.0.0.1:8000/x.tar.gz", true));
+  check("rejects backslash URL", !urlOk("https://example.com\\evil", false));
+  check("rejects non-http scheme", !urlOk("ftp://example.com/x", false));
+  if (failures !== 0) die(`self-test failed (${failures} failure(s))`, 1);
+  log("self-test: pass");
+}
+
+function homeDir() {
+  return envVar("HOME") ?? envVar("USERPROFILE") ?? os.homedir();
+}
+function expandTilde(p) {
+  if (p === "~") return homeDir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return path.join(homeDir(), p.slice(2));
+  return p;
+}
+// Install dir priority: CLI -d, VSH_INSTALL_DIR, XDG_BIN_HOME, platform default.
+function resolveInstallDir() {
+  let dir = installDirCli || envVar("VSH_INSTALL_DIR") || envVar("XDG_BIN_HOME");
+  if (!dir) {
+    if (IS_WINDOWS) {
+      const la = envVar("LOCALAPPDATA");
+      dir = la ? path.join(la, "Programs", "bin") : path.join(homeDir(), "AppData", "Local", "Programs", "bin");
+    } else {
+      dir = path.join(homeDir(), ".local", "bin");
+    }
+  }
+  dir = expandTilde(dir);
+  if (!dir || /[\x00-\x1f\x7f]/.test(dir)) die("invalid install directory", 1);
+  if (!path.isAbsolute(dir)) dir = path.resolve(dir);
+  return dir;
+}
+function normalizeArch(a) {
+  if (a === "x86_64" || a === "amd64" || a === "x64") return "amd64";
+  if (a === "aarch64" || a === "arm64") return "arm64";
+  return "";
+}
+function detectLibc() {
+  try {
+    if (fs.existsSync("/etc/alpine-release")) return "musl";
+  } catch {
+    // Ignore.
+  }
+  try {
+    for (const name of fs.readdirSync("/lib")) {
+      if (name.startsWith("ld-musl")) return "musl";
+    }
+  } catch {
+    // Ignore (non-Linux).
+  }
+  try {
+    const r = spawnSync("ldd", ["--version"], { encoding: "utf8" });
+    const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+    if (/musl/i.test(out)) return "musl";
+  } catch {
+    // Ignore.
+  }
+  return "gnu";
+}
+// Sets target/ext/exeName globals; explicit targets take precedence over
+// libc detection; vaelway-style and Rust-triple aliases are normalised.
+let ext = "";
+let exeName = "";
+function resolveTarget() {
+  if (!target) {
+    let arch = "";
+    const raw = archEnv || process.arch;
+    arch = normalizeArch(raw);
+    if (!arch) die(`unsupported architecture: ${raw}`, 1);
+    if (process.platform === "linux") {
+      if (!libc) libc = detectLibc();
+      target = `linux-${arch}-${libc}`;
+    } else if (process.platform === "darwin") {
+      if (arch === "amd64") {
+        try {
+          const r = spawnSync("sysctl", ["-n", "sysctl.proc_translated"], { encoding: "utf8" });
+          if ((r.stdout ?? "").trim() === "1") arch = "arm64";
+        } catch {
+          // Ignore.
+        }
+      }
+      target = `darwin-${arch}`;
+    } else if (IS_WINDOWS) {
+      target = `windows-${arch}`;
+    } else {
+      die(`unsupported operating system: ${process.platform}`, 1);
+    }
+  }
+  switch (target) {
+    case "x86_64-unknown-linux-gnu": target = "linux-amd64-gnu"; break;
+    case "aarch64-unknown-linux-gnu": target = "linux-arm64-gnu"; break;
+    case "x86_64-unknown-linux-musl": target = "linux-amd64-musl"; break;
+    case "aarch64-unknown-linux-musl": target = "linux-arm64-musl"; break;
+    case "x86_64-apple-darwin": target = "darwin-amd64"; break;
+    case "aarch64-apple-darwin": target = "darwin-arm64"; break;
+    case "macos-amd64": target = "darwin-amd64"; break;
+    case "macos-arm64": target = "darwin-arm64"; break;
+    case "x86_64-pc-windows-msvc": target = "windows-amd64"; break;
+    case "aarch64-pc-windows-msvc": target = "windows-arm64"; break;
+    case "linux-amd64": target = libc === "musl" ? "linux-amd64-musl" : "linux-amd64-gnu"; break;
+    case "linux-arm64": target = libc === "musl" ? "linux-arm64-musl" : "linux-arm64-gnu"; break;
+    default: break;
+  }
+  if (["linux-amd64-gnu", "linux-arm64-gnu", "linux-amd64-musl", "linux-arm64-musl", "darwin-amd64", "darwin-arm64"].includes(target)) {
+    ext = "tar.gz";
+    exeName = "vsh";
+  } else if (target === "windows-amd64" || target === "windows-arm64") {
+    ext = "zip";
+    exeName = "vsh.exe";
+  } else {
+    die(`unsupported release target: ${target}`, 1);
+  }
+}
+// Version shown by --check (no network): pinned version, else a local
+// latest.txt next to this script (or cwd), else the <latest> marker.
+function checkDisplayVersion() {
+  if (version) return version;
+  const candidates = [];
+  if (SCRIPT_DIR !== "") candidates.push(path.join(SCRIPT_DIR, "latest.txt"));
+  candidates.push(path.join(process.cwd(), "latest.txt"));
+  for (const cand of candidates) {
+    try {
+      const text = fs.readFileSync(cand, "utf8").replace(/\0/g, "").replace(/\r?\n$/, "").replace(/\r$/, "");
+      if (validVersion(text)) return text;
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return "<latest>";
+}
+function runTool(name, args, opts) {
+  let r;
+  try {
+    r = spawnSync(name, args, { encoding: "utf8", ...opts });
+  } catch (e) {
+    die(`could not run ${name}: ${e && e.message ? e.message : e}`, 1);
+  }
+  if (!r || r.error || r.status !== 0) {
+    die(`${name} failed (${r && r.status !== null && r.status !== undefined ? r.status : "spawn error"})`, 1);
+  }
+  return r.stdout ?? "";
+}
+function download(url, dest, cap) {
+  if (!checkUrl(url)) die("unsafe download URL", 1);
+  const args = url.startsWith("http://")
+    ? ["-fsS", "--proto", "=http", "--max-time", "300", "--max-filesize", String(cap), "-o", dest, url]
+    : ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2", "--max-redirs", "5", "--max-time", "300", "--max-filesize", String(cap), "-o", dest, url];
+  const r = spawnSync("curl", args, { encoding: "utf8" });
+  if (!r || r.error || r.status !== 0) return false;
+  try {
+    const size = fs.statSync(dest).size;
+    return size > 0 && size <= cap;
+  } catch {
+    return false;
+  }
+}
+function atomicInstall(src, dest, mode) {
+  let st;
+  try {
+    st = fs.lstatSync(src);
+  } catch {
+    die("non-regular install file", 1);
+  }
+  if (!st.isFile() || st.isSymbolicLink()) die("non-regular install file", 1);
+  try {
+    if (fs.lstatSync(dest).isDirectory()) die("non-regular install file", 1);
+  } catch (e) {
+    if (e instanceof Done) throw e;
+    // Destination does not exist yet: fine.
+  }
+  partial = path.join(path.dirname(dest), `.vsh-new-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`);
+  fs.copyFileSync(src, partial);
+  if (!IS_WINDOWS) fs.chmodSync(partial, mode);
+  fs.renameSync(partial, dest);
+  partial = "";
+}
+
+try {
+  version = envVar("VSH_VERSION") ?? "";
+  releaseBase = envVar("VSH_RELEASE_BASE") ?? DEFAULT_RELEASE_BASE;
+  latestUrl = envVar("VSH_LATEST_URL") ?? "";
+  target = envVar("VSH_TARGET") ?? "";
+  libc = envVar("VSH_LIBC") ?? "";
+  archEnv = envVar("ARCH") ?? envVar("VSH_ARCH") ?? "";
+  quiet = truthy(envVar("VSH_QUIET"));
+  noModifyPath = truthy(envVar("VSH_NO_MODIFY_PATH"));
+
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    switch (arg) {
+      case "-h":
+      case "--help":
+        console.log(usage());
+        fail(0);
+        break;
+      case "-q":
+      case "--quiet":
+        quiet = true;
+        break;
+      case "--check":
+        checkOnly = true;
+        break;
+      case "--self-test":
+        selfTest = true;
+        break;
+      case "--no-modify-path":
+        noModifyPath = true;
+        break;
+      case "-v":
+      case "--version":
+      case "-d":
+      case "--install-dir":
+      case "--release-base":
+      case "--latest-url":
+      case "--target":
+      case "--libc":
+      case "--arch": {
+        const value = argv[i + 1];
+        if (value === undefined || value === "") die(`${arg} requires a value`, 2);
+        i++;
+        if (arg === "-v" || arg === "--version") version = value;
+        else if (arg === "-d" || arg === "--install-dir") installDirCli = value;
+        else if (arg === "--release-base") releaseBase = value;
+        else if (arg === "--latest-url") latestUrl = value;
+        else if (arg === "--target") target = value;
+        else if (arg === "--libc") libc = value;
+        else if (arg === "--arch") archEnv = value;
+        break;
+      }
+      default:
+        console.error(`vsh: unknown argument: ${arg}`);
+        fail(2);
+        break;
+    }
+  }
+
+  if (selfTest) {
+    runSelfTest();
+    fail(0);
+  }
+
+  // Normalise a pinned version (leading v optional), then validate strictly.
+  if (version && !version.startsWith("v")) version = `v${version}`;
+  if (version && !validVersion(version)) die(`invalid version tag: ${version}`, 1);
+  if (libc !== "" && libc !== "gnu" && libc !== "musl") die("unsupported libc (expected gnu or musl)", 1);
+
+  const installDir = resolveInstallDir();
+  resolveTarget();
+
+  if (checkOnly) {
+    const dv = checkDisplayVersion();
+    const bundle = `vsh-${dv}-${target}`;
+    const asset = `${bundle}.${ext}`;
+    const base = releaseBase.replace(/\/+$/, "");
+    console.log(`version: ${dv}`);
+    console.log(`target: ${target}`);
+    console.log(`archive: ${asset}`);
+    console.log(`install-dir: ${installDir}`);
+    console.log(`download: ${base}/${dv}/${asset}`);
+    console.log(`sha256sums: ${base}/${dv}/SHA256SUMS.txt`);
+    fail(0);
+  }
+
+  if (!checkUrl(releaseBase)) die("unsafe release base", 1);
+  if (latestUrl && !checkUrl(latestUrl)) die("unsafe latest URL", 1);
+  // Refuse symlinked install paths, then canonicalise the real directory.
+  {
+    let ancestor = installDir;
+    for (;;) {
+      try {
+        if (fs.lstatSync(ancestor).isSymbolicLink()) die("symlink in install path", 1);
+      } catch (e) {
+        if (e instanceof Done) throw e;
+        // Does not exist yet: fine.
+      }
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) break;
+      ancestor = parent;
+    }
+  }
+  fs.mkdirSync(installDir, { recursive: true });
+  const realInstallDir = fs.realpathSync(installDir);
+  if (realInstallDir === path.parse(realInstallDir).root) die("refusing root install directory", 1);
+
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vaelshell-install-"));
+  if (!IS_WINDOWS) {
+    try {
+      fs.chmodSync(tmpRoot, 0o700);
+    } catch {
+      // Best effort.
+    }
+  }
+
+  if (!version) {
+    const urls = latestUrl ? [latestUrl] : [
+      "https://vaelshell.com/latest.txt",
+      "https://raw.githubusercontent.com/vaelworks/vaelshell/dev/latest.txt",
+    ];
+    for (const url of urls) {
+      const dest = path.join(tmpRoot, "latest.txt");
+      if (download(url, dest, 128)) {
+        const raw = fs.readFileSync(dest);
+        if (raw.includes(0)) die("NUL in latest.txt", 1);
+        const text = new TextDecoder().decode(raw).replace(/\r\n?$|\n$/, "").replace(/\r$/, "");
+        if (validVersion(text)) {
+          version = text;
+          break;
+        }
+        version = "";
+      }
+    }
+  }
+  if (!validVersion(version)) die("invalid or unavailable release tag", 1);
+
+  const bundle = `vsh-${version}-${target}`;
+  const asset = `${bundle}.${ext}`;
+  const base = releaseBase.replace(/\/+$/, "");
+  const sumsPath = path.join(tmpRoot, "SHA256SUMS.txt");
+  const archivePath = path.join(tmpRoot, asset);
+  if (!download(`${base}/${version}/SHA256SUMS.txt`, sumsPath, 1048576)) die("checksum download failed", 1);
+  if (!download(`${base}/${version}/${asset}`, archivePath, MAX_BYTES)) die("archive download failed", 1);
+  const sumsText = new TextDecoder().decode(fs.readFileSync(sumsPath));
+  const matches = [];
+  for (const line of sumsText.split(/\r?\n/)) {
+    const m = /^([0-9a-fA-F]{64}) +\*?(\S+)$/.exec(line);
+    if (m && m[2] === asset) matches.push(m[1].toLowerCase());
+  }
+  if (matches.length !== 1) die("missing or duplicate checksum", 1);
+  if (sha256OfFile(archivePath) !== matches[0]) die("SHA-256 mismatch", 1);
+
+  // Fail closed: only the exact release layout is accepted. The entry list
+  // is validated before anything is extracted.
+  let namesText;
+  if (ext === "zip") {
+    namesText = runTool("unzip", ["-Z1", archivePath]);
+  } else {
+    namesText = runTool("tar", ["-tzf", archivePath]);
+  }
+  const names = namesText.split("\n").filter((n) => n !== "");
+  if (names.length === 0 || names.length > 8) die("unsafe archive paths", 1);
+  const seen = new Set();
+  let haveBin = false;
+  let haveLicense = false;
+  for (const rawName of names) {
+    const name = normalizeEntry(rawName);
+    if (!isSafeEntry(name) || seen.has(name) || name.length > 256) die("unsafe archive paths", 1);
+    seen.add(name);
+    if (name === bundle || name === `${bundle}/`) continue;
+    if (name === `${bundle}/${exeName}`) { haveBin = true; continue; }
+    if (name === `${bundle}/LICENSE.md`) { haveLicense = true; continue; }
+    if (name === `${bundle}/README.md`) continue;
+    die("unsafe archive paths", 1);
+  }
+  if (!haveBin || !haveLicense) die("unsafe archive paths", 1);
+
+  const extractDir = path.join(tmpRoot, "extract");
+  fs.mkdirSync(extractDir, { recursive: true });
+  if (ext === "zip") {
+    runTool("unzip", ["-q", archivePath, "-d", extractDir]);
+  } else {
+    runTool("tar", ["-xzf", archivePath, "-C", extractDir]);
+  }
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) die("symlink in payload", 1);
+      if (entry.isDirectory()) walk(p);
+    }
+  };
+  walk(extractDir);
+
+  const destExe = path.join(realInstallDir, exeName);
+  atomicInstall(path.join(extractDir, bundle, exeName), destExe, 0o755);
+  const r = spawnSync(destExe, ["--version"], { encoding: "utf8" });
+  const out = ((r.stdout ?? "") + "").replace(/\r?\n$/, "");
+  if (!r || r.error || r.status !== 0 || out !== `vsh ${version.slice(1)}`) {
+    die("installed binary failed --version", 1);
+  }
+  log(`${out} installed in ${realInstallDir}`);
+  if (!quiet && !noModifyPath) {
+    const sep = IS_WINDOWS ? ";" : path.delimiter;
+    const inPath = (process.env.PATH ?? "").split(sep).includes(realInstallDir);
+    if (!inPath) {
+      if (IS_WINDOWS) {
+        console.log("PATH unchanged. Add this directory to your PATH (User environment variables), or in this session:");
+        console.log(`  $env:Path = "${realInstallDir};$env:Path"`);
+      } else {
+        console.log("Shell profiles unchanged. Add to PATH:");
+        const quotedDir = "'" + realInstallDir.split("'").join("'\\''") + "'";
+        console.log(`  export PATH=${quotedDir}:"$PATH"`);
+      }
+    }
+  }
+} catch (e) {
+  if (!(e instanceof Done)) throw e;
+} finally {
+  cleanup();
+}

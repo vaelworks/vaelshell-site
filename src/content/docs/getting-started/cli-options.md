@@ -21,6 +21,8 @@ description: Commands, startup switches, arguments, and exit statuses for vsh.
 | `vsh lsp` | Start the Language Server Protocol server on stdio. |
 | `vsh pkg add <spec> [options]` | Add a package; package operations are listed below. |
 
+Script files use the `.vsh` or `.vash` extension — `.vash` avoids collisions with shader files and V scripts — and modules use `.vshm`; `<file.vsh>` above stands for either script extension.
+
 `vsh pkg` supports `add`, `install`, `list`, `update`, `remove`, and `sync`. Package arguments vary by subcommand; for example, `vsh pkg update [name]` and `vsh pkg sync [dir]`.
 
 For `vsh complete`, multiple unquoted line words are joined with spaces. `--cursor <n>` selects the cursor position (default: end of line); `--json` emits candidate records. Completion also accepts startup flags such as `--clean`.
@@ -59,8 +61,8 @@ Global startup/runtime options are parsed before dispatch. Put `--` before scrip
 printf 'println "hi $($args[0])"\n' | vsh --clean - hello        # $args = ["hello"]
 printf 'println "hi $($args[0])"\n' | vsh --clean -s -- world
 curl -fsSL https://example.com/install.vsh | vsh - vscode neovim vim
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh - vscode neovim vim
-curl -fsSL https://raw.githubusercontent.com/vaelworks/vaelshell/dev/editors/install.vsh | vsh -s -- --dry-run vscode
+curl -fsSL https://vaelshell.com/editors/install.vsh | vsh - vscode neovim vim
+curl -fsSL https://vaelshell.com/editors/install.vsh | vsh -s -- --dry-run vscode
 ```
 
 Scripts and `-c` do not load the global profile or interactive rc by default. Directory `.vshrc` files load only when their current SHA-256 is trusted (or with `--allow-dir-rc`); see [Profiles and .vshrc](/shell/profiles-and-vshrc/). `--login` or `--rc` explicitly opts into startup behavior for scripts.
