@@ -29,7 +29,7 @@ aliases, and the same code runs in the REPL and in script files.
 import std/json
 
 export GREETING := "hello"
-let rec = '{"name":"ted","count":7}' | parse-json
+let rec = '{"name":"ted","count":7}' | json-parse
 
 fn greet(
   @index(0)

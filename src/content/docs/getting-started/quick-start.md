@@ -49,12 +49,12 @@ Import the JSON module, parse JSON text into VaelShell data, filter a list, and 
 ```vsh
 import std/json
 
-let users = '[{"name":"Ada","active":true},{"name":"Lin","active":false}]' | parse-json
+let users = '[{"name":"Ada","active":true},{"name":"Lin","active":false}]' | json-parse
 let names = $users | where { |user| $user.active } | join ", "
 println $names
 ```
 
-`parse-json` returns native values (records, lists, and primitives), so a parsed record's fields can be accessed with dot syntax.
+`json-parse` returns native values (records, lists, and primitives), so a parsed record's fields can be accessed with dot syntax.
 
 ## Define and call a typed function
 
