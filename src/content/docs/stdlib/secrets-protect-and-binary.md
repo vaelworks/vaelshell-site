@@ -32,7 +32,7 @@ envelope bytes; a `secret` returns the corresponding form.
 import std/binary
 let enc = protect("my-token", --key "correct horse", --iterations 1000)  // "vshp1:<base64>"
 let tok = unprotect($enc, --key "correct horse")                            // "my-token"
-let blob = protect(to-bytes("raw"), --key "k", --chunk-size 64)             // binary envelope
+let blob = protect(bytes-from("raw"), --key "k", --chunk-size 64)           // binary envelope
 let raw = unprotect($blob, --key "k")                                       // binary "raw"
 ```
 
@@ -316,18 +316,20 @@ automatically on exit:
 ## `std/binary`
 
 `import std/binary` (gated like other `std/*` modules; all accept piped input as their
-first argument in pipeline form):
+first argument in pipeline form). Canonical names are `area-verb` (`base64-encode`,
+`bytes-from`, …); the legacy verb-first spellings (`encode-base64`, `to-bytes`, `from-bytes`,
+`slice-bytes`, `concat-bytes`, …) remain working aliases:
 
 | Function | Behavior |
 | --- | --- |
-| `encode-base64(string\|binary)` | Base64 text |
-| `decode-base64(string)` | `binary`; fails cleanly on invalid base64 |
-| `encode-hex(string\|binary)` | Lowercase hex text |
-| `decode-hex(string)` | `binary`; fails cleanly on invalid hex |
+| `base64-encode(string\|binary)` | Base64 text |
+| `base64-decode(string)` | `binary`; fails cleanly on invalid base64 |
+| `hex-encode(string\|binary)` | Lowercase hex text |
+| `hex-decode(string)` | `binary`; fails cleanly on invalid hex |
 | `sha256(string\|binary)` | Lowercase hex SHA-256 digest |
-| `to-bytes(string)` / `from-bytes(binary)` | Text ⇄ bytes (lossy UTF-8 decode) |
-| `slice-bytes(bin, offset, length?)` | Byte slice |
-| `concat-bytes(bin1, bin2, ...)` | Concatenated bytes |
+| `bytes-from(string)` / `bytes-to-str(binary)` | Text ⇄ bytes (lossy UTF-8 decode) |
+| `bytes-slice(bin, offset, length?)` | Byte slice |
+| `bytes-concat(bin1, bin2, ...)` | Concatenated bytes |
 
 ## Uniform keychain
 

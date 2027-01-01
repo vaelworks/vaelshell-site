@@ -68,6 +68,27 @@ An import may select symbols with `{ a, b } from ...`. A version suffix selects 
 version or highest installed version satisfying the range; an unversioned installed import selects
 the latest installed version. `std/*@<range>` checks the range against the engine version.
 
+### Multiline imports with `as` aliases
+
+A selected-symbol import may span multiple lines, alias individual symbols with `as`, and end
+with a trailing comma. The module path may be quoted or bare. This works for `std/*` and
+top-level OS modules as well as user modules, and each selected or aliased symbol keeps the
+call, command, and pipeline forms available to the original name:
+
+```vsh
+import {
+  datetime-new as dt,
+  datetime-now as now,
+  datetime-add-month as add-month,
+} from "std/datetime"
+
+let when = dt(2026, 1, 31, 12, 0, 0) | add-month 1
+```
+
+The same multiline, aliased form accepts a bare path — for example,
+`import { greet as welcome } from example/tools@^1.0.0` written across lines with a trailing
+comma.
+
 Resolution order: built-in `std/*`; installed `<modules-dir>/<name>@<version>/module.vshm`; local
 `<name>/module.vshm`; then a local `.vsh` file. Standard modules ship with `vsh` and need no
 package installation. Circular dependencies are detected during loading.

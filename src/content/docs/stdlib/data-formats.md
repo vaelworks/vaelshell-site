@@ -67,9 +67,10 @@ controls record field order; `--no-headers` omits the header row.
 
 ## Semantic versions
 
-`std/semver` provides `parse-semver`, `emit-semver`, `bump-semver`, and `semver-satisfies`.
-`parse-semver` creates a semantic-version value; `emit-semver` renders it, and `bump-semver`
-increments the requested component.
+`std/semver` provides `semver-parse`, `semver-stringify`, `semver-bump`, and `semver-satisfies`.
+`semver-parse` creates a semantic-version value; `semver-stringify` renders it, and `semver-bump`
+increments the requested component. The legacy verb-first spellings (`parse-semver`,
+`emit-semver`, `bump-semver`) remain working aliases.
 
 `semver-satisfies version range` accepts exact versions and ranges including comparator sets such
 as `>=1.0.0 <2.0.0`, caret (`^1.0.0`), tilde (`~1.2.0`), `1.x`, wildcard `*`, and `||`

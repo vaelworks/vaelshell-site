@@ -19,8 +19,8 @@ println "OS=$host.OS ARCH=$host.ARCH family=$host.OS_FAMILY"
 println "path separator=$host.PATH_SEP executable suffix=$host.EXE_SUFFIX"
 
 let tool_name = "worker$host.EXE_SUFFIX"
-let tool_dir = join-path $SCRIPT_DIR "bin"
-let tool_path = join-path $tool_dir $tool_name
+let tool_dir = path-join $SCRIPT_DIR "bin"
+let tool_path = path-join $tool_dir $tool_name
 println "candidate: $tool_path"
 ```
 
@@ -34,19 +34,21 @@ platform path-list delimiter.
 ```vsh
 import std/paths
 
-let source_dir = resolve-path $SCRIPT_DIR
-let cache_dir = join-path $source_dir "cache"
+let source_dir = path-resolve $SCRIPT_DIR
+let cache_dir = path-join $source_dir "cache"
 
-if (!has-path $cache_dir) {
-  add-path $cache_dir --prepend
+if (!path-has $cache_dir) {
+  path-add $cache_dir --prepend
 }
 println "PATH entry: $cache_dir"
 ```
 
-`join-path` joins path components; `resolve-path` resolves a path against the
-current evaluator directory; `has-path` checks whether a directory is already
-in `PATH`; `add-path` updates the current evaluator's `PATH`. The change does
-not update the calling shell after the script exits.
+`path-join` joins path components; `path-resolve` resolves a path against the
+current evaluator directory; `path-has` checks whether a directory is already
+in `PATH`; `path-add` updates the current evaluator's `PATH`. The change does
+not update the calling shell after the script exits. (These are the canonical
+`area-verb` names; the legacy verb-first spellings such as `join-path` and
+`add-path` remain working aliases.)
 
 ## 3. Gate privileged and Windows-only operations
 

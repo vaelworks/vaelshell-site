@@ -5,7 +5,7 @@ description: Process task lists with worker jobs, bounded queues, and live termi
 
 # Run worker jobs and report progress
 
-`std/workers` provides job handles and `queue-work`; `std/progress` renders
+`std/workers` provides job handles and `work-queue`; `std/progress` renders
 carriage-return status lines, bars, and spinners. Worker tasks execute in
 isolated child evaluators, so use returned results rather than expecting a
 worker to mutate the parent's local variables.
@@ -22,24 +22,26 @@ fn inspect-item(item: string) string {
   "checked:$item"
 }
 
-let first = add-work({ |item| "checked:$item" }, --name "first", --arg "alpha")
-let second = add-work({ |item| "checked:$item" }, --name "second", --arg "beta")
+let first = work-add({ |item| "checked:$item" }, --name "first", --arg "alpha")
+let second = work-add({ |item| "checked:$item" }, --name "second", --arg "beta")
 
-start-work $first $second
-let state = get-work-info $first
+work-start $first $second
+let state = work-info $first
 log-info "job $state.name is $state.state"
 
-let completed = wait-work $first $second
+let completed = work-wait $first $second
 for job in $completed {
   println "$job.name: $job.state ($job.result)"
 }
 ```
 
-`add-work` returns a numeric handle. `start-work` starts pending handles;
-`wait-work` returns one record for a single handle or a list for multiple
-handles. `get-work-info` exposes `id`, `name`, `state`, `result`, `error`,
+`work-add` returns a numeric handle. `work-start` starts pending handles;
+`work-wait` returns one record for a single handle or a list for multiple
+handles. `work-info` exposes `id`, `name`, `state`, `result`, `error`,
 `exit_code`, `stdout`, and `stderr`. The worker state names include `pending`,
-`running`, `completed`, `failed`, and `cancelled`.
+`running`, `completed`, `failed`, and `cancelled`. (These are the canonical
+`area-verb` names; legacy verb-first spellings such as `add-work`, `get-work-info`,
+and `queue-work` remain working aliases.)
 
 ```sh
 vsh check workers.vsh
@@ -48,7 +50,7 @@ vsh run workers.vsh
 
 ## 2. Bound a queue
 
-`queue-work` takes a list and a closure (or function reference), and preserves
+`work-queue` takes a list and a closure (or function reference), and preserves
 input order in its result list. `--concurrency` (also `--workers` / `-c`)
 limits the active queue slots; the default is 10.
 
@@ -56,7 +58,7 @@ limits the active queue slots; the default is 10.
 import std/workers
 
 let inputs = ["a", "b", "c", "d", "e"]
-let results = queue-work $inputs { |item| "done:$item" } --concurrency 2
+let results = work-queue $inputs { |item| "done:$item" } --concurrency 2
 for result in $results {
   println "$result.index $result.state $result.result"
 }
@@ -101,7 +103,7 @@ ANSI clear sequence when enabled); it does not itself print a newline.
 
 ## 4. Combine bounded work with progress
 
-`queue-work` returns after completing the queue, rather than exposing a
+`work-queue` returns after completing the queue, rather than exposing a
 callback for each completion. For a final summary, render from the returned
 records:
 
@@ -111,7 +113,7 @@ import std/progress
 import std/log
 
 let items = ["north", "south", "east", "west"]
-let results = queue-work $items { |item| "indexed:$item" } --concurrency 2
+let results = work-queue $items { |item| "indexed:$item" } --concurrency 2
 let total = $results.len()
 progress-bar $total $total --label "queue complete" --done
 clear-line

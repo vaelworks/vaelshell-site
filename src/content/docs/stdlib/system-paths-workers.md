@@ -13,24 +13,29 @@ explicitly; `std/winreg` is Windows-only.
 
 | Function | Behavior |
 | --- | --- |
-| `add-path path [--prepend]` | Add an entry; prepend instead of append when requested |
-| `remove-path path` | Remove an entry |
-| `has-path path` | Test whether an entry exists |
-| `resolve-path path` | Resolve against the current directory |
-| `is-absolute-path path` | Test absolute-path form |
-| `join-path ...parts` | Join components using host conventions |
-| `pop-path` | Remove and return the last entry |
+| `path-add path [--prepend]` | Add an entry; prepend instead of append when requested |
+| `path-remove path` | Remove an entry |
+| `path-has path` | Test whether an entry exists |
+| `path-resolve path` | Resolve against the current directory |
+| `path-is-absolute path` | Test absolute-path form |
+| `path-join ...parts` | Join components using host conventions |
+| `path-pop` | Remove and return the last entry |
 
-Use these helpers instead of hard-coding path separators.
+Use these helpers instead of hard-coding path separators. The canonical names are `area-verb`
+(`path-add`, `path-join`, …); the legacy verb-first spellings (`add-path`, `join-path`,
+`is-absolute-path`, …) remain working aliases.
 
 ## Date and time
 
-`std/datetime` provides `new-datetime(year, month, day, hour, minute, second)`, `add-year`,
-`add-month`, `add-day`, `add-hour`, `add-minute`, `add-second`, `to-utc`, and `from-utc`.
+`std/datetime` provides `datetime-new(year, month, day, hour, minute, second)`, `datetime-now`,
+`datetime-add-year`, `datetime-add-month`, `datetime-add-day`, `datetime-add-hour`,
+`datetime-add-minute`, `datetime-add-second`, `datetime-to-utc`, and `datetime-from-utc`. The
+legacy verb-first spellings (`new-datetime`, `add-month`, `to-utc`, `from-utc`, …) remain
+working aliases.
 
 ```vsh
 import std/datetime
-let when = new-datetime(2026, 1, 31, 12, 0, 0) | add-month 1 | to-utc
+let when = datetime-new(2026, 1, 31, 12, 0, 0) | datetime-add-month 1 | datetime-to-utc
 ```
 
 Calendar month/year adjustment is not equivalent to adding a fixed number of seconds. Use the
@@ -89,9 +94,11 @@ if (net-port-open "example.com" 443) { println "443/tcp open" }
 
 ## Workers
 
-`std/workers` exposes `add-work`, `start-work`, `wait-work`, `cancel-work`, `remove-work`, and
-`get-work-info`. `queue-work` runs work with bounded `--concurrency`. Completion and cancellation
-are explicit lifecycle states; concurrency bounds simultaneous work, not total queued items.
+`std/workers` exposes `work-add`, `work-start`, `work-wait`, `work-cancel`, `work-remove`, and
+`work-info`. `work-queue` runs work with bounded `--concurrency`. Completion and cancellation
+are explicit lifecycle states; concurrency bounds simultaneous work, not total queued items. The
+legacy verb-first spellings (`add-work`, `start-work`, `wait-work`, `cancel-work`,
+`remove-work`, `get-work-info`, `queue-work`) remain working aliases.
 
 ## Help
 
