@@ -19,6 +19,8 @@ description: Commands, startup switches, arguments, and exit statuses for vsh.
 | `vsh test [paths...] [--filter <glob>] [--json]` | Run tests in explicit paths; with no paths, discover test files recursively from `.`. `--json` prints structured results (exit 0 iff no failures). |
 | `vsh complete <line> [--cursor <n>] [--json]` | Print completion candidates, one per line or as JSON records. |
 | `vsh lsp` | Start the Language Server Protocol server on stdio. |
+| `vsh protect [options] [value]` | Encrypt a value into a VSHP (AES-256-GCM) envelope: from the positional value, stdin (default), `--input-file`/`-i`, or `--input-env`/`-e`; output (base64 envelope, or raw bytes with `--binary`) to stdout or `-o`/`--out-file`; `--prefix`, `--raw`, `--key`/`--key-env` select the output form and key. `--encrypt-env <path>` instead rewrites every `# vsh:secret` dotenv entry in place (or to `-o`) as `# vsh:encrypted secret`. See [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/#vsh-protect--vsh-unprotect-cli-subcommands). |
+| `vsh unprotect [options] [value]` | Decrypt a VSHP envelope (raw VSHP, `vsh:enc:v1:<base64>`, `vshp1:<base64>`, or bare base64) from the positional value, stdin (default), `--input-file`/`-i`, or `--input-env`/`-e`; output to stdout or `-o`/`--out-file`; `--key`/`--key-env` select the key. `--decrypt-env <path>` instead rewrites every `# vsh:encrypted secret` dotenv entry back to `# vsh:secret` + plaintext (in place, or to `-o`). Refused under `--no-unprotect`. See [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/#vsh-protect--vsh-unprotect-cli-subcommands). |
 | `vsh pkg add <spec> [options]` | Add a package; package operations are listed below. |
 
 Script files use the `.vsh` or `.vash` extension — `.vash` avoids collisions with shader files and V scripts — and modules use `.vshm`; `<file.vsh>` above stands for either script extension.
@@ -26,6 +28,30 @@ Script files use the `.vsh` or `.vash` extension — `.vash` avoids collisions w
 `vsh pkg` supports `add`, `install`, `list`, `update`, `remove`, and `sync`. Package arguments vary by subcommand; for example, `vsh pkg update [name]` and `vsh pkg sync [dir]`.
 
 For `vsh complete`, multiple unquoted line words are joined with spaces. `--cursor <n>` selects the cursor position (default: end of line); `--json` emits candidate records. Completion also accepts startup flags such as `--clean`.
+
+### `vsh protect` / `vsh unprotect`
+
+`vsh protect` and `vsh unprotect` expose the VSHP (AES-256-GCM) envelope engine to shell pipelines and scripts. The input is a positional value, `-i`/`--input-file <path>` (exact raw bytes), or `-e`/`--input-env <VAR>` (the OS environment variable, failing when unset) — these are mutually exclusive (usage error, exit 2) — or **stdin by default**: `protect` trims a single trailing `\r\n`/`\n` unless `--raw` is given, while `unprotect` reads stdin byte-exactly so raw `--binary` output pipes straight through. `vsh protect` prints the base64 envelope plus `\n` (ready to paste into an `export encrypted secret` line or a `# vsh:encrypted secret` dotenv entry); `--prefix` emits `vsh:enc:v1:<base64>` instead, and `--binary` emits the raw envelope bytes with no trailing newline. `vsh unprotect` auto-detects raw VSHP, `vsh:enc:v1:<base64>`, `vshp1:<base64>`, or bare base64. Either subcommand accepts `--key <b64>` or `--key-env <VAR>` for a custom key; without one, the per-user master key is used. Output goes to stdout, or to `-o`/`--out-file <path>` (written atomically via a sibling temp file + rename).
+
+```sh
+echo "my-token" | vsh protect                       # base64 VSHP envelope
+echo "my-token" | vsh protect | vsh unprotect       # prints my-token
+vsh protect --input-file secret.txt -o secret.enc   # exact bytes in, atomic file out
+MY_TOKEN=... vsh protect --input-env MY_TOKEN -o secret.enc
+vsh protect --prefix "my-token"                     # vsh:enc:v1:<base64>
+vsh protect --binary --input-file secret.bin > secret.vshp
+vsh protect --key "$VSH_KEY_B64" "my-token"
+```
+
+For dotenv files, `vsh protect --encrypt-env <path>` rewrites every `# vsh:secret` entry to `# vsh:encrypted secret` + `[export ]KEY="<base64-VSHP>"` (preserving all unrelated lines verbatim; idempotent on re-run), and `vsh unprotect --decrypt-env <path>` reverses it back to `# vsh:secret` + double-quoted plaintext. Output goes to `-o`/`--out-file` when given, otherwise atomically in-place:
+
+```sh
+vsh protect --encrypt-env .env
+vsh unprotect --decrypt-env .env
+vsh protect --encrypt-env .env -o .env.enc
+```
+
+Sandbox flags apply as usual: `--readonly-fs` refuses any planned file write (exit 1), `--dry-run` logs the planned write to stderr (`[dry-run] protect --encrypt-env <path> -> <dest> (<N> secret(s))`, `[dry-run] protect -> <path>`, and mirrors) without touching disk, and `--no-unprotect` — on `vsh unprotect` or before the subcommand (`vsh --no-unprotect unprotect ...`) — refuses decryption. Global startup flags may precede the subcommand (`vsh --clean protect ...`). See [Secrets, protect/unprotect, and Binary](/stdlib/secrets-protect-and-binary/#vsh-protect--vsh-unprotect-cli-subcommands) for the full reference, including `export encrypted secret`, the `# vsh:secret` / `# vsh:encrypted secret` dotenv directives, and [Clearing secrets from memory](/stdlib/secrets-protect-and-binary/#clearing-secrets-from-memory).
 
 ## Options and flags
 

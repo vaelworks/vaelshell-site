@@ -100,6 +100,50 @@ println (env-get "GH_TOKEN")                   // *******
 println (env-list)                             // encrypted values shown as "*******"
 ```
 
+### Already-encrypted values: `export encrypted secret` and dotenv directives
+
+When the ciphertext already exists — produced by an earlier `protect`, another machine, or a
+secrets manager emitting VSHP envelopes — it must **not be encrypted again**.
+`export encrypted secret NAME = <expr>` (also `:=`) evaluates `<expr>` — a string or raw VSHP
+`binary` — accepting raw base64, `"vshp1:<base64>"`, or `"vsh:enc:v1:<base64>"` (surrounding
+whitespace trimmed), validates that the decoded bytes are a VSHP envelope (60-byte header with
+the `VSHP` magic), and stores the normalized `vsh:enc:v1:` form directly, with **no
+double-encryption**. Anything else fails with
+`export encrypted secret: invalid encrypted secret (expected base64 VSHP envelope)`. The value
+is then read back exactly like any other encrypted variable (`$env.NAME` masks to `*******`,
+`unprotect($env.NAME)` decrypts, `with-secrets` / `secret-env-allow` inject it for authorized
+commands only):
+
+```vsh
+export encrypted secret MY2 = "<base64-VSHP>"   // stored as vsh:enc:v1:<base64-VSHP>, not re-encrypted
+```
+
+`.env` files carry the same intent as comment directives applying to the **next assignment**
+— honored both by `dotenv <file>` and by `dotenv-parse`; an ordinary comment in between keeps
+the directive pending, a blank line clears it, and applying it consumes it:
+
+```ini
+PLAIN=hello
+
+# vsh:secret
+export MY="password"
+
+# vsh:encrypted secret
+export MY2="<raw-base64-vshp>"
+
+# vsh:encrypted secret
+MY3="vsh:enc:v1:<raw-base64-vshp>"
+```
+
+- `# vsh:secret` encrypts the plaintext value on load.
+- `# vsh:encrypted secret` (also spelled `# vsh:encrypted-secret`) validates and stores the
+  already-encrypted envelope without re-encrypting; malformed values fail with
+  `dotenv: invalid encrypted secret for '<KEY>' (expected base64 VSHP envelope)`.
+
+In `dotenv-parse` both directives yield masked `secret` values, and `dotenv-stringify` emits a
+secret wrapping `vsh:enc:v1:<base64>` back as `# vsh:encrypted secret` plus the raw base64, so
+encrypted `.env` files round-trip.
+
 **Default protection outside `with-secrets`:** reading `$env.NAME` (including
 `${env.NAME}` / `$[env.NAME]` interpolation) or `env-get NAME` for an encrypted value
 returns a masked secret wrapping the ciphertext — it prints as `*******`, and
@@ -162,6 +206,112 @@ redacted — without ever being able to call `unprotect` or read the token itsel
 > covers output that flows back through the shell. Pair `--no-unprotect` with
 > `--allow-dir` sandboxing and OS-keychain-backed master keys (`std/keychain`) for a
 > complete posture.
+
+## `vsh protect` / `vsh unprotect` CLI subcommands
+
+The same VSHP engine is exposed as CLI subcommands for shell pipelines and scripts (see
+[CLI Options](/getting-started/cli-options/#vsh-protect--vsh-unprotect)):
+
+```sh
+echo "my-token" | vsh protect                       # base64 VSHP envelope + "\n" (one trailing stdin newline trimmed; --raw keeps it)
+vsh protect "my-token"                              # positional value
+vsh protect --input-file secret.txt -o secret.enc   # exact raw bytes in, atomic 0600-best-effort file out
+MY_TOKEN=... vsh protect --input-env MY_TOKEN       # value from an OS environment variable (fails when unset)
+vsh protect --prefix "my-token"                     # "vsh:enc:v1:<base64>"
+vsh protect --binary --input-file secret.bin        # raw VSHP bytes instead of base64 text
+vsh protect --key "$VSH_KEY_B64" "my-token"         # custom base64 key (PBKDF2/HKDF-SHA256); --key-env <var> reads it from the OS env
+vsh unprotect secret.enc                            # auto-detects raw VSHP, vsh:enc:v1:<base64>, vshp1:<base64>, or bare <base64>
+vsh protect --encrypt-env .env                      # encrypt every `# vsh:secret` entry in-place
+vsh unprotect --decrypt-env .env                    # and back to `# vsh:secret` + plaintext
+```
+
+| Option | Effect |
+| --- | --- |
+| `[value]` (positional) | The value to encrypt/decrypt. Mutually exclusive with `-i/--input-file`, `-e/--input-env`, and `--encrypt-env`/`--decrypt-env` (usage error, exit 2). |
+| stdin (default) | With no input flag, `protect` reads stdin (trimming a single trailing `\r\n` or `\n` unless `--raw`); `unprotect` reads stdin byte-exactly, so raw `--binary` output pipes straight through. |
+| `-i`, `--input-file <path>` | Read exact raw bytes from a file. |
+| `-e`, `--input-env <VAR>` | Read the value from the OS environment variable `VAR`; fails when it is unset. |
+| `-o`, `--out-file <path>` | Write output to a file atomically (sibling temp file + rename) instead of stdout — or instead of in-place for `--encrypt-env`/`--decrypt-env`. |
+| `--prefix` | `vsh protect` emits `vsh:enc:v1:<base64>` instead of the bare base64 envelope. |
+| `--binary` | `vsh protect` emits the raw VSHP envelope bytes (no trailing newline) instead of base64 text. |
+| `--raw` | `vsh protect` from stdin: keep the trailing newline instead of trimming one `\r\n`/`\n`. |
+| `--key <b64>`, `--key-env <VAR>` | Use a custom base64 key (PBKDF2/HKDF-SHA256, as in the `protect` builtin); `--key-env` reads it from the OS environment. Without either, the per-user master key is used (see [Key resolution](#key-resolution)). |
+| `--encrypt-env <path>` (`vsh protect`) | Encrypt every `# vsh:secret` entry in a dotenv file (see below). |
+| `--decrypt-env <path>` (`vsh unprotect`) | Decrypt every `# vsh:encrypted secret` entry back to `# vsh:secret` + plaintext. |
+| `--no-unprotect` | Refuses decryption (`sandbox: unprotect is disabled`, exit 1) — given on `vsh unprotect`, or before the subcommand. |
+
+- **`vsh protect` output** is the base64 VSHP envelope plus `\n` on stdout (or in
+  `-o/--out-file`, written atomically) — ready to paste into a `# vsh:encrypted secret` entry
+  or an `export encrypted secret` line. `--prefix` emits `vsh:enc:v1:<base64>`; `--binary`
+  emits the raw envelope bytes with no trailing newline.
+- **`--encrypt-env <path>`** preserves every unrelated line, blank line, and comment verbatim
+  (including quote style and `export` prefixes on untouched entries). For every `# vsh:secret`
+  comment followed by an assignment, the directive is rewritten to `# vsh:encrypted secret`
+  (indentation and trailing comment text preserved) and the assignment becomes
+  `[export ]KEY="<base64-VSHP>"`, encrypted with `--key`/`--key-env` or the per-user master
+  key. Plain entries and existing `# vsh:encrypted secret` entries are left completely
+  untouched, so re-running `--encrypt-env` is idempotent (0 changes). Output goes to
+  `-o/--out-file` when given, otherwise atomically in-place. **`vsh unprotect
+  --decrypt-env <path>`** is the exact reverse: each `# vsh:encrypted secret` becomes
+  `# vsh:secret` again and its value is decrypted back to the double-quoted plaintext.
+- **Sandbox flags** work as usual: `--readonly-fs` refuses any planned file write
+  (`sandbox: filesystem is read-only`, exit 1); `--dry-run` logs the planned write to stderr
+  without touching disk — for dotenv files exactly
+  `[dry-run] protect --encrypt-env <path> -> <dest> (<N> secret(s))` (and the
+  `unprotect --decrypt-env` mirror), for `-o` writes `[dry-run] protect -> <path>` /
+  `[dry-run] unprotect -> <path>`. Global startup flags may precede the subcommand
+  (`vsh --clean protect ...`, `vsh --no-unprotect unprotect ...`).
+
+## Clearing secrets from memory
+
+Secrets are cleared from all live evaluator state explicitly, on overwrite/unset, and
+automatically on exit:
+
+- **Explicit clearing.** `clear-secret <target>...` (aliases `clear` / `clear-all` with
+  arguments) clears each target in order: a `secret` variable is zeroized in place, and an
+  encrypted env var named directly — bare name (`clear-secret GH_TOKEN`), `$env.NAME`
+  field/value (`clear-secret $env.GH_TOKEN`), or string name (`clear-secret("GH_TOKEN")`) —
+  is removed from the environment with its active-secret state evicted. `clear-all` with
+  arguments (`clear-all $a $b`, `clear-all GH_TOKEN STRIPE_KEY`) does the same for every
+  argument. **`clear-all` with no arguments scrubs everything** (third bullet below): every `secret`
+  slot and every encrypted env var.
+
+  ```vsh
+  var tok: secret = secret("my-token")
+  clear-secret $tok          // tok zeroized in place
+  clear-secret GH_TOKEN      // encrypted env var removed, active state evicted
+  clear-all $a $b            // each argument, as above
+  clear-all                  // no arguments: wipe all secrets & encrypted env vars
+  ```
+
+- **Automatic eviction on overwrite/unset.** Whenever an encrypted env var is overwritten
+  with a plain (non-encrypted) value or unset, its secret state is evicted and scrubbed
+  first: the name is removed from the active secrets and its old decrypted plaintext is
+  removed from the output redactions, so `$env.NAME` now reads as the plain string (not
+  masked `*******`), `unprotect` no longer sees the old secret, and the old plaintext no
+  longer reaches child processes or redacts output. This covers `export NAME = "plain"`
+  over a prior `export secret NAME = ...`, `$env.NAME = "plain"`, `env-set NAME "plain"`
+  (process scope), `unset NAME`, `env-delete`/`env-unset NAME`, and `dotenv` loading a
+  plain `NAME=plain` over a previously encrypted `NAME` — including inside a
+  `with-secrets NAME { ... }` block, where an evicted inner activation never pops an
+  enclosing one.
+
+- **Automatic clearing on exit.** `scrub_all_secrets()` runs automatically on every
+  script/REPL/CLI exit — after `on-exit`/`defer` handlers, on normal return and error unwind
+  alike (including a secret returned as the script value), at REPL teardown, and in the
+  `vsh protect` / `vsh unprotect` CLI helpers before they return. It zeroizes every `secret`
+  slot in every scope (list/record slots containing a secret are emptied, result payloads
+  cleared), scrubs the `globals` map, clears the active-secret/redaction state, removes every
+  `vsh:enc:v1:...` entry from the environment (plain entries stay intact), and drops saved
+  secret state in directory-rc layers. Per-line REPL evaluations do **not** scrub, so a REPL
+  session keeps its secrets between lines until exit.
+
+  > **Honest framing:** Blood strings are heap-managed, so `scrub_all_secrets()` clears all
+  > live VaelShell references/slots/maps and zeroizes owned key/secret buffers where mutable,
+  > preventing any post-exit or post-overwrite retention in evaluator state. It cannot scrub
+  > copies the runtime may have made of string data outside those slots/maps — as with the
+  > `secret` type itself, it masks output and avoids retention in the shell, but it is not a
+  > cryptographic enclave (see [Honest secret framing](#honest-secret-framing)).
 
 ## `std/binary`
 
