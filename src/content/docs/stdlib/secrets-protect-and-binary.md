@@ -125,23 +125,23 @@ the directive pending, a blank line clears it, and applying it consumes it:
 ```ini
 PLAIN=hello
 
-# vsh:secret
+# vaelenv:secret
 export MY="password"
 
-# vsh:encrypted secret
+# vaelenv:encrypted secret
 export MY2="<raw-base64-vshp>"
 
-# vsh:encrypted secret
+# vaelenv:encrypted secret
 MY3="vsh:enc:v1:<raw-base64-vshp>"
 ```
 
-- `# vsh:secret` encrypts the plaintext value on load.
-- `# vsh:encrypted secret` (also spelled `# vsh:encrypted-secret`) validates and stores the
+- `# vaelenv:secret` encrypts the plaintext value on load.
+- `# vaelenv:encrypted secret` (also spelled `# vaelenv:encrypted-secret`) validates and stores the
   already-encrypted envelope without re-encrypting; malformed values fail with
   `dotenv: invalid encrypted secret for '<KEY>' (expected base64 VSHP envelope)`.
 
 In `dotenv-parse` both directives yield masked `secret` values, and `dotenv-stringify` emits a
-secret wrapping `vsh:enc:v1:<base64>` back as `# vsh:encrypted secret` plus the raw base64, so
+secret wrapping `vsh:enc:v1:<base64>` back as `# vaelenv:encrypted secret` plus the raw base64, so
 encrypted `.env` files round-trip.
 
 **Default protection outside `with-secrets`:** reading `$env.NAME` (including
@@ -221,8 +221,8 @@ vsh protect --prefix "my-token"                     # "vsh:enc:v1:<base64>"
 vsh protect --binary --input-file secret.bin        # raw VSHP bytes instead of base64 text
 vsh protect --key "$VSH_KEY_B64" "my-token"         # custom base64 key (PBKDF2/HKDF-SHA256); --key-env <var> reads it from the OS env
 vsh unprotect secret.enc                            # auto-detects raw VSHP, vsh:enc:v1:<base64>, vshp1:<base64>, or bare <base64>
-vsh protect --encrypt-env .env                      # encrypt every `# vsh:secret` entry in-place
-vsh unprotect --decrypt-env .env                    # and back to `# vsh:secret` + plaintext
+vsh protect --encrypt-env .env                      # encrypt every `# vaelenv:secret` entry in-place
+vsh unprotect --decrypt-env .env                    # and back to `# vaelenv:secret` + plaintext
 ```
 
 | Option | Effect |
@@ -236,24 +236,24 @@ vsh unprotect --decrypt-env .env                    # and back to `# vsh:secret`
 | `--binary` | `vsh protect` emits the raw VSHP envelope bytes (no trailing newline) instead of base64 text. |
 | `--raw` | `vsh protect` from stdin: keep the trailing newline instead of trimming one `\r\n`/`\n`. |
 | `--key <b64>`, `--key-env <VAR>` | Use a custom base64 key (PBKDF2/HKDF-SHA256, as in the `protect` builtin); `--key-env` reads it from the OS environment. Without either, the per-user master key is used (see [Key resolution](#key-resolution)). |
-| `--encrypt-env <path>` (`vsh protect`) | Encrypt every `# vsh:secret` entry in a dotenv file (see below). |
-| `--decrypt-env <path>` (`vsh unprotect`) | Decrypt every `# vsh:encrypted secret` entry back to `# vsh:secret` + plaintext. |
+| `--encrypt-env <path>` (`vsh protect`) | Encrypt every `# vaelenv:secret` entry in a dotenv file (see below). |
+| `--decrypt-env <path>` (`vsh unprotect`) | Decrypt every `# vaelenv:encrypted secret` entry back to `# vaelenv:secret` + plaintext. |
 | `--no-unprotect` | Refuses decryption (`sandbox: unprotect is disabled`, exit 1) — given on `vsh unprotect`, or before the subcommand. |
 
 - **`vsh protect` output** is the base64 VSHP envelope plus `\n` on stdout (or in
-  `-o/--out-file`, written atomically) — ready to paste into a `# vsh:encrypted secret` entry
+  `-o/--out-file`, written atomically) — ready to paste into a `# vaelenv:encrypted secret` entry
   or an `export encrypted secret` line. `--prefix` emits `vsh:enc:v1:<base64>`; `--binary`
   emits the raw envelope bytes with no trailing newline.
 - **`--encrypt-env <path>`** preserves every unrelated line, blank line, and comment verbatim
-  (including quote style and `export` prefixes on untouched entries). For every `# vsh:secret`
-  comment followed by an assignment, the directive is rewritten to `# vsh:encrypted secret`
+  (including quote style and `export` prefixes on untouched entries). For every `# vaelenv:secret`
+  comment followed by an assignment, the directive is rewritten to `# vaelenv:encrypted secret`
   (indentation and trailing comment text preserved) and the assignment becomes
   `[export ]KEY="<base64-VSHP>"`, encrypted with `--key`/`--key-env` or the per-user master
-  key. Plain entries and existing `# vsh:encrypted secret` entries are left completely
+  key. Plain entries and existing `# vaelenv:encrypted secret` entries are left completely
   untouched, so re-running `--encrypt-env` is idempotent (0 changes). Output goes to
   `-o/--out-file` when given, otherwise atomically in-place. **`vsh unprotect
-  --decrypt-env <path>`** is the exact reverse: each `# vsh:encrypted secret` becomes
-  `# vsh:secret` again and its value is decrypted back to the double-quoted plaintext.
+  --decrypt-env <path>`** is the exact reverse: each `# vaelenv:encrypted secret` becomes
+  `# vaelenv:secret` again and its value is decrypted back to the double-quoted plaintext.
 - **Sandbox flags** work as usual: `--readonly-fs` refuses any planned file write
   (`sandbox: filesystem is read-only`, exit 1); `--dry-run` logs the planned write to stderr
   without touching disk — for dotenv files exactly
