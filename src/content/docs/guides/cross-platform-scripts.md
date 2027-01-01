@@ -29,6 +29,12 @@ println "candidate: $tool_path"
 executable filename and `PATH_SEP` only when a format specifically needs the
 platform path-list delimiter.
 
+> **Note:** `$host.OS` is always normalized to `"windows"`, `"linux"`, or
+> `"darwin"` — unlike the raw `$env.OS` inherited from Windows, which is
+> `"Windows_NT"`. Branch on `$host.OS` for a specific platform (for example
+> `$host.OS == "windows"`); use `$host.OS_FAMILY` (`"windows"` vs `"unix"`)
+> only for broader family checks.
+
 ## 2. Resolve and add a path portably
 
 ```vsh
@@ -63,7 +69,7 @@ if (is-elevated) {
   println "Running without elevation"
 }
 
-if ($host.OS_FAMILY == "windows") {
+if ($host.OS == "windows") {
   import std/winreg
   let current = winreg-get "HKCU/Software/Acme/Tool" --name "InstallDir"
   println "Install directory: $current"
@@ -110,14 +116,14 @@ external command availability as an explicit dependency.
 
 ## 6. Reach for the top-level OS modules
 
-Branch on `$host.OS_FAMILY` and import the matching platform module — commands fail
+Branch on `$host.OS` and import the matching platform module — commands fail
 cleanly without their import and with a platform error on the wrong OS:
 
 ```vsh
 import std/keychain
 import std/fs
 
-if ($host.OS_FAMILY == "windows") {
+if ($host.OS == "windows") {
   import win/scheduler
   import win/acl
 } else if ($host.OS == "linux") {

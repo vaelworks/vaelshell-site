@@ -47,7 +47,7 @@ test "bad type is rejected" {
   assert-throws({ add("two", 3) })
 }
 
-test "platform-only integration" --skip ($host.OS_FAMILY != "windows") {
+test "platform-only integration" --skip ($host.OS != "windows") {
   // Put Windows-specific integration work here.
   ok(true)
 }

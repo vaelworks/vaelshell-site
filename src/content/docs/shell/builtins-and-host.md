@@ -128,7 +128,7 @@ modules; they do not enumerate every package installed on disk.
 
 | Field | Meaning |
 | --- | --- |
-| `OS`, `ARCH`, `OS_FAMILY` | Runtime operating system, architecture, and family |
+| `OS`, `ARCH`, `OS_FAMILY` | Runtime operating system, architecture, and family (`OS` is normalized to `"windows"`, `"linux"`, or `"darwin"` — unlike `$env.OS`, which is `"Windows_NT"` on Windows; `OS_FAMILY` is `"unix"` or `"windows"`) |
 | `EXE_SUFFIX`, `PATH_SEP` | Executable suffix and path-list separator |
 | `NAME` | Hostname or computer name |
 | `CONFIG_DIR`, `STATE_DIR`, `HISTORY_FILE` | Resolved VaelShell configuration, state, and history paths |
