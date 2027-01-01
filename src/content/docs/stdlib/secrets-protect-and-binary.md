@@ -80,6 +80,89 @@ byte fails decryption, followed by the ciphertext:
   best-effort on Unix — when no OS keychain is available. Setting `$VSH_PROTECT_KEYFILE_ONLY`
   (non-empty, not `"0"`) skips the OS keychain and uses only the 0600 keyfile.
 
+## Encrypted environment variables and `with-secrets`
+
+An environment value can be stored encrypted in the
+`vsh:enc:v1:<base64-VSHP-envelope>` form. `env-set-secret` (`import std/env`) encrypts the
+value with the `protect` engine above (VSHP AES-256-GCM; a custom `--key <b64>` or the
+per-user master key) and stores that prefixed form in the requested scope (default: the
+in-memory `process` scope). The same storage form is produced by
+`export secret NAME = "value"`, `export NAME = secret("value")` /
+`export NAME = protect("value")`, `$env.NAME = secret("value")`, and
+`env-set NAME <secret-or-protected-value>`:
+
+```vsh
+import std/env
+env-set-secret GH_TOKEN "ghp_…"                // stored as vsh:enc:v1:<base64-VSHP>
+export secret STRIPE_KEY = "sk_live_…"         // same encrypted storage form
+println $env.GH_TOKEN                          // *******
+println (env-get "GH_TOKEN")                   // *******
+println (env-list)                             // encrypted values shown as "*******"
+```
+
+**Default protection outside `with-secrets`:** reading `$env.NAME` (including
+`${env.NAME}` / `$[env.NAME]` interpolation) or `env-get NAME` for an encrypted value
+returns a masked secret wrapping the ciphertext — it prints as `*******`, and
+`unprotect($env.NAME)` decrypts it directly to plaintext unless `--no-unprotect` is set
+(see below). `env-list` masks encrypted values as the literal string `"*******"`, so
+dumping `$env` / `env-list` never prints ciphertext or plaintext. Child processes are
+default-closed: spawning any external command **omits** every `vsh:enc:v1:…` variable —
+not even ciphertext reaches `env` / `printenv` in the child — unless the variable is
+active under `with-secrets` or allowlisted for that exact command, in which case only
+the decrypted plaintext for those names is passed.
+
+`with-secrets` (a global builtin) decrypts the named variables for a block or a single
+command only, in all three forms — block, one-shot command (`--`), and call form:
+
+```vsh
+with-secrets GH_TOKEN STRIPE_KEY {              // block form (multiple secrets)
+  gh pr list
+  println "token is $env.GH_TOKEN"              // prints "token is *******"
+}
+with-secrets GH_TOKEN -- gh pr list             // one-shot command form
+with-secrets(["GH_TOKEN"], { gh pr list })      // call form; --key <b64> selects a custom protect key
+```
+
+While `with-secrets` is active, child processes receive the decrypted plaintext for
+only the named variables, `$env.NAME` still reads as masked `*******`, and **all**
+output is scrubbed — `println` / `print` / `eprintln` / `echo` and captured child
+stdout/stderr have every active secret (length ≥ 4, longest-first) replaced with
+`*******` for the duration. Activation resolves every name up front: a missing variable
+or a failed decryption aborts before anything runs. The plaintext is always scrubbed on
+exit — normal, error, or return unwind — wiping the plaintext stacks.
+
+**Per-command allowlist.** Global builtins (also available to embedders as
+`RunOptions.secret_env_allow`, a `Map`/record of command → variable names) authorize a
+command to receive decrypted values automatically on every spawn, with the same output
+redaction:
+
+```vsh
+secret-env-allow gh GH_TOKEN STRIPE_KEY   // <cmd> matched by basename (e.g. gh)
+secret-env-list                           // { gh: ["GH_TOKEN", "STRIPE_KEY"] }
+secret-env-revoke gh GH_TOKEN             // remove one variable (no VARs: all for gh)
+```
+
+**`--no-unprotect` (agent sessions).** With `--no-unprotect`
+(`RunOptions.allow_unprotect = false`), every script-level `unprotect(...)` call fails
+with `sandbox: unprotect is disabled`, and the `with-secrets` block form is refused.
+The allowlist machinery may still decrypt internally to hand plaintext to an authorized
+child: the `with-secrets … -- <cmd>` one-shot form runs only when the target command is
+allowlisted for those variables, and `secret-env-allow`-listed commands receive the
+decrypted values (output redacted) on every spawn. So an agent in a `--no-unprotect`
+session can run an allowlisted `gh pr list` — `gh` receives its token, output is
+redacted — without ever being able to call `unprotect` or read the token itself. See
+[CLI Options](/getting-started/cli-options/).
+
+> **What this does and does not protect against.** It guards against
+> accidental/agent leakage of secrets into transcripts, logs, `env` / `printenv` dumps,
+> `echo` output, and child-process environments that were never meant to receive them.
+> It is **not a kernel enclave**: plaintext necessarily exists in the shell's (and any
+> authorized child's) memory and environment while active — readable by that child and
+> by same-user process inspection (e.g. `/proc/<pid>/environ`) — and redaction only
+> covers output that flows back through the shell. Pair `--no-unprotect` with
+> `--allow-dir` sandboxing and OS-keychain-backed master keys (`std/keychain`) for a
+> complete posture.
+
 ## `std/binary`
 
 `import std/binary` (gated like other `std/*` modules; all accept piped input as their

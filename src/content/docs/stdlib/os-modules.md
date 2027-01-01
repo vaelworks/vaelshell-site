@@ -44,6 +44,12 @@ Pure output parsers are unit-testable on any OS.
 `import std/env` provides `env-get(name)`, `env-set(name, value)`, `env-delete(name)`
 (alias `env-unset`), `env-list()`, and `env-backend()`, in both call and command/pipeline
 forms — for example `env-set("FOO", "bar", --scope "user")` or `env-set FOO bar --scope user`.
+It also provides **`env-set-secret(name, value, --scope …, --file …, --key …)`**, which
+encrypts the value (VSHP AES-256-GCM) and stores it as `vsh:enc:v1:<base64-VSHP>`: reads
+(`$env.NAME`, `env-get`) show it masked as `*******`, `env-list` masks it likewise, and
+child processes never receive it unless it is activated with `with-secrets` or allowlisted
+with `secret-env-allow` — see
+[Encrypted environment variables and `with-secrets`](/stdlib/secrets-protect-and-binary/#encrypted-environment-variables-and-with-secrets).
 
 **The scope is explicit and defaults to `process` (in-memory only).** There is no implicit
 persistence: a bare `env-set NAME VALUE` never touches disk, the registry, or `launchctl`.
@@ -74,6 +80,7 @@ env-set("EDITOR", "hx")                        // process scope: this shell only
 env-set EDITOR nano --scope user               // persist per-user (OS store above)
 let editor = env-get "EDITOR" --scope user
 env-delete "EDITOR" --scope user
+env-set-secret "GH_TOKEN" "ghp_…"              // stored encrypted (vsh:enc:v1:…); prints *******
 ```
 
 ## `std/schedule` — one cron grammar, every native scheduler

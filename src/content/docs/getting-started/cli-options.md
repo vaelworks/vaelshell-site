@@ -47,6 +47,7 @@ For `vsh complete`, multiple unquoted line words are joined with spaces. `--curs
 | `--allow-module <pattern>` (repeatable) | Embedder module policy: only import modules matching `<pattern>` (exact name or `*`/`?` glob, e.g. `std/*`). See "Module access policy" below. |
 | `--deny-module <pattern>` (repeatable) | Embedder module policy: never import modules matching `<pattern>`; denied patterns always win over `--allow-module`. See "Module access policy" below. |
 | `--no-exec` | Sandbox: block external OS command execution (in-process builtins are unaffected). |
+| `--no-unprotect` | Sandbox: disable script-level `unprotect(...)` (`sandbox: unprotect is disabled`; `RunOptions.allow_unprotect = false`); the `with-secrets` block form is refused, but `with-secrets … -- <cmd>` / `secret-env-allow`-listed spawns may still decrypt internally for allowlisted commands (`RunOptions.secret_env_allow`). See [Encrypted environment variables and `with-secrets`](/stdlib/secrets-protect-and-binary/#encrypted-environment-variables-and-with-secrets). |
 | `--dry-run` | Sandbox: log `[dry-run] <cmd> <args>` to stderr and return success without performing anything. |
 | `--timeout <duration>` | Default external-command timeout (`500ms`, `5s`, `2m`, …); also `timeout(dur, { ... })` in-script. |
 | `--no-runtime-types`, `--fast` | Disable optional runtime type validation. Static checking remains a separate behavior. |
@@ -97,6 +98,8 @@ VSH_CLEAN=1 vsh --readonly-fs --dry-run --timeout 5s -c 'println $IS_INTERACTIVE
 ```
 
 The sandbox flags (`--readonly-fs`, `--allow-dir`, `--no-exec`, `--dry-run`, `--timeout`) are also `RunOptions` fields (`readonly_fs`, `allow_dirs`, `no_exec`, `dry_run`, `timeout_ms`, all safe-defaulted off). `$IS_INTERACTIVE` mirrors `$host.IS_INTERACTIVE`.
+
+For agent sessions, `--no-unprotect` is also a `RunOptions` field: `allow_unprotect: bool` (default `true`; `false` blocks script-level `unprotect(...)` with `sandbox: unprotect is disabled`) plus `secret_env_allow: Map<str, Vec<str>>` (default empty; the per-command allowlist for encrypted `vsh:enc:v1:…` environment variables, managed at runtime by `secret-env-allow` / `secret-env-revoke` / `secret-env-list`). An embedder or host can preset that allowlist (e.g. `gh` may receive `GH_TOKEN`) so an agent under `--no-unprotect --allow-dir <dir>` can run the allowlisted command — which receives the decrypted value with output redacted — without ever being able to `unprotect` or read the secret itself. See [Encrypted environment variables and `with-secrets`](/stdlib/secrets-protect-and-binary/#encrypted-environment-variables-and-with-secrets).
 
 ## Exit statuses
 
