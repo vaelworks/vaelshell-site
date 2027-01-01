@@ -11,6 +11,32 @@ recorded under their full key (`win/registry`, `linux/systemd`, `darwin/plists`,
 import (`'<cmd>' requires 'import <module>'`) and fail with a platform error on the wrong OS.
 Pure output parsers are unit-testable on any OS.
 
+**Importing is platform-agnostic; calling is not.** Importing any `win/*`, `linux/*`, or
+`darwin/*` module always succeeds on every OS. Platform checks only throw when a function
+from that module is actually **called** on a non-matching OS — for example, calling
+`win-svc-list` on Linux or macOS fails with
+`win/svc: win-svc-list is only supported on Windows`. So keep the top-level imports
+unconditional and branch on `$host.OS` around the calls:
+
+```vsh
+import win/registry
+import linux/systemd
+import darwin/launchd
+
+if ($host.OS == "windows") {
+  reg-get "HKCU\\Environment" --name "PATH"
+} else if ($host.OS == "linux") {
+  systemd-status "sshd"
+} else if ($host.OS == "darwin") {
+  launchd-list
+}
+```
+
+The only things that fail at `import` time are policy and syntax problems, regardless of
+OS: a `--deny-module` / `RunOptions.allowed_modules` policy block, an engine SemVer
+mismatch (for example `win/registry@^2.0`), or an invalid symbol name in
+`import { ... }`.
+
 ## Windows (`win/*`)
 
 | Module | Functions |

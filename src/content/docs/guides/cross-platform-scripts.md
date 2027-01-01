@@ -133,3 +133,9 @@ let logs = glob("**/*.log", --dir $SCRIPT_DIR)   // std/fs, recursive **
 
 `win/registry` (also `std/winreg`), `win/accounts`, `win/creds`, `linux/libsecret`
 (FFI), and `darwin/keychain` round out the set — see [OS Modules](/stdlib/os-modules/).
+
+> **Note:** OS-specific `win/*`, `linux/*`, and `darwin/*` modules can be imported
+> unconditionally at the top of a cross-platform script — importing always succeeds on
+> every OS. Only *calling* a function from such a module on a non-matching OS throws a
+> platform error, so branch on `$host.OS` around the calls. See
+> [OS Modules](/stdlib/os-modules/).
