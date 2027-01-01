@@ -43,9 +43,13 @@ operation matching the intended unit.
 
 ## Windows registry
 
-`std/winreg` is Windows-only. It provides `reg-get`, `reg-set`, `reg-delete`, `reg-exists`,
-`reg-list`, `reg-keys`, and `reg-values` to read, write, remove, check, and enumerate registry
-values and keys. Do not make these operations a cross-platform dependency.
+`std/winreg` is Windows-only. It provides `winreg-get`, `winreg-set`, `winreg-delete`,
+`winreg-exists`, `winreg-list`, `winreg-keys`, and `winreg-values` to read, write, remove,
+check, and enumerate registry values and keys — for example
+`winreg-get "HKCU/Environment" --name "PATH"`, using forward slashes in registry key paths.
+The `reg-*` spellings (`reg-get`, `reg-set`, `reg-delete`, `reg-exists`, `reg-list`,
+`reg-keys`, `reg-values`) remain legacy aliases. Do not make these operations a
+cross-platform dependency.
 
 ## Processes
 

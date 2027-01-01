@@ -65,14 +65,16 @@ if (is-elevated) {
 
 if ($host.OS_FAMILY == "windows") {
   import std/winreg
-  let current = reg-get "HKCU\\Software\\Acme\\Tool" --name "InstallDir"
+  let current = winreg-get "HKCU/Software/Acme/Tool" --name "InstallDir"
   println "Install directory: $current"
 }
 ```
 
-`reg-get` returns `null` when the requested key/value is not found. Registry
-reads and writes are Windows-only; keep the rest of the script independent of
-that branch.
+`winreg-get` returns `null` when the requested key/value is not found (the
+legacy `reg-get` spelling remains a working alias). Registry key paths use
+forward slashes (for example `winreg-get "HKCU/Environment" --name "PATH"`).
+Registry reads and writes are Windows-only; keep the rest of the script
+independent of that branch.
 
 ## 4. Read and write text with a known encoding
 

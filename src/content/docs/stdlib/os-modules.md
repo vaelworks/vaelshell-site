@@ -24,7 +24,7 @@ import linux/systemd
 import darwin/launchd
 
 if ($host.OS == "windows") {
-  reg-get "HKCU\\Environment" --name "PATH"
+  winreg-get "HKCU/Environment" --name "PATH"
 } else if ($host.OS == "linux") {
   systemd-status "sshd"
 } else if ($host.OS == "darwin") {
@@ -41,7 +41,7 @@ mismatch (for example `win/registry@^2.0`), or an invalid symbol name in
 
 | Module | Functions |
 | --- | --- |
-| `win/registry` | `reg-get`, `reg-set` (`--name`/`-n`, `--value`/`-v`, `--type`/`-t`), `reg-delete`, `reg-exists`, `reg-list`, `reg-keys`, `reg-values`. Alias of `std/winreg` — either import satisfies `reg-*` gating and both spellings appear in `list-modules`. |
+| `win/registry` | `winreg-get`, `winreg-set` (`--name`/`-n`, `--value`/`-v`, `--type`/`-t`), `winreg-delete`, `winreg-exists`, `winreg-list`, `winreg-keys`, `winreg-values`. Alias of `std/winreg` — either import satisfies `winreg-*` gating and both spellings appear in `list-modules`. Registry key paths use forward slashes (for example `winreg-get "HKCU/Environment" --name "PATH"`); the `reg-*` spellings (`reg-get`, `reg-set`, `reg-delete`, `reg-exists`, `reg-list`, `reg-keys`, `reg-values`) remain legacy aliases. |
 | `win/acl` (`icacls.exe`) | `acl-get(path)` → `{ principal, permissions }` list, `acl-grant(path, principal, perm)`, `acl-revoke(path, principal)` |
 | `win/scheduler` (`schtasks.exe`) | `schtask-list()`, `schtask-get(name)`, `schtask-create(name, cmd, --schedule "DAILY", --start-time "09:00")`, `schtask-delete(name)`, `schtask-run(name)`, `schtask-enable(name)`, `schtask-disable(name)` |
 | `win/accounts` (`net.exe`/`whoami.exe`) | `win-users()`, `win-groups()`, `win-whoami()` |
@@ -187,5 +187,5 @@ keychain-set "git.example.com" "ted" "$(prompt-secret "token: ")" --label "work 
 let tok = keychain-get "git.example.com" "ted"   // secret: prints *******
 
 import win/registry                              // alias of std/winreg
-let v = reg-get "HKCU\Software\VaelTest" --name "Count"
+let v = winreg-get "HKCU/Software/VaelTest" --name "Count"
 ```
