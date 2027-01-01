@@ -1,0 +1,16 @@
+{
+  "name": "vaelshell-site",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "vaelshell.com", "custom_domain": true },
+    { "pattern": "www.vaelshell.com", "custom_domain": true }
+  ]
+}

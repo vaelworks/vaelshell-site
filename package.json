@@ -2,16 +2,20 @@
   "name": "vaelshell-site",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.26.0",
   "type": "module",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "test": "node eng/verify.ts",
     "astro": "astro"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.20",
     "@astrojs/starlight": "^0.34.8",
+    "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.2",
     "astro": "^5.18.2",
     "sharp": "^0.35.6"
   }

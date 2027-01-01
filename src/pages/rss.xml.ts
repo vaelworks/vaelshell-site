@@ -27,7 +27,7 @@ export async function GET(context: APIContext) {
   return rss({
     title: "VaelShell Documentation",
     description: "C/TypeScript-flavored shell and scripting language built in Blood.",
-    site: context.site ?? "https://vaelshell.vaelworks.dev",
+    site: context.site ?? "https://vaelshell.com",
     items: docs
       .map((entry) => ({
         title: entry.data.title,

@@ -1,155 +1,780 @@
 /*
- * VaelShell documentation theme.
- * High-contrast neutral slate/charcoal surfaces with a warm amber accent.
- * No gradients, glows, or decorative effects.
- */
+  VaelShell 6-theme Starlight design system.
+
+  Rules:
+  - Self-hosted IBM Plex Sans and JetBrains Mono via @fontsource.
+  - Zero blur, zero backdrop filters, zero cyan hues, zero gradient text tricks.
+  - Flat tactile surfaces stepped with crisp 1px hairlines.
+  - Primary buttons and prose accents exceed WCAG 2.1 AA (>= 4.5:1) contrast.
+*/
 
 :root {
-  --vs-bg: #f8f7f5;
-  --vs-surface: #ffffff;
-  --vs-surface-raised: #efede9;
-  --vs-ink: #1c1917;
-  --vs-ink-muted: #57534e;
-  --vs-line: #d6d3d1;
-  --vs-accent: #b45309;
-  --vs-accent-strong: #92400e;
-  --vs-accent-soft: #fef3c7;
-  --vs-code-bg: #292524;
-  --vs-code-ink: #f5f0e8;
+  --sl-font: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --sl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
+  --vs-scrim: #090a0dc4;
 
-  --sl-color-white: #1c1917;
-  --sl-color-gray-1: #292524;
-  --sl-color-gray-2: #44403c;
-  --sl-color-gray-3: #57534e;
-  --sl-color-gray-4: #78716c;
-  --sl-color-gray-5: #a8a29e;
-  --sl-color-gray-6: #d6d3d1;
-  --sl-color-gray-7: #efede9;
-  --sl-color-black: #f8f7f5;
-  --sl-color-accent: #b45309;
-  --sl-color-accent-low: #fef3c7;
-  --sl-color-accent-high: #92400e;
-  --sl-color-bg: #f8f7f5;
-  --sl-color-bg-nav: #ffffff;
-  --sl-color-bg-sidebar: #ffffff;
-  --sl-color-hairline: #d6d3d1;
-  --sl-color-hairline-light: #e7e5e4;
-  --sl-color-hairline-gutter: #d6d3d1;
-  --sl-font-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --sl-font-mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Menlo, Consolas,
-    monospace;
+  /* Semantic non-cyan palette for Starlight asides and cards (dark default) */
+  --sl-color-blue-low: #132345;
+  --sl-color-blue: #3b82f6;
+  --sl-color-blue-high: #93c5fd;
+
+  --sl-color-purple-low: #251842;
+  --sl-color-purple: #8b5cf6;
+  --sl-color-purple-high: #c4b5fd;
+
+  --sl-color-orange-low: #2b1c08;
+  --sl-color-orange: #d97706;
+  --sl-color-orange-high: #fbbf24;
+
+  --sl-color-red-low: #351419;
+  --sl-color-red: #ef4444;
+  --sl-color-red-high: #fca5a5;
+
+  --sl-color-green-low: #113221;
+  --sl-color-green: #22c55e;
+  --sl-color-green-high: #6ee7a0;
 }
 
-:root[data-theme="dark"] {
-  --vs-bg: #1c1917;
-  --vs-surface: #292524;
-  --vs-surface-raised: #33302c;
-  --vs-ink: #f5f0e8;
-  --vs-ink-muted: #c9c2b8;
-  --vs-line: #44403c;
-  --vs-accent: #f59e0b;
-  --vs-accent-strong: #fbbf24;
-  --vs-accent-soft: #3a2f18;
-  --vs-code-bg: #171412;
+:root[data-theme="light"] {
+  --vs-scrim: #18161480;
+  --sl-color-blue-low: #dbeafe;
+  --sl-color-blue: #1d4ed8;
+  --sl-color-blue-high: #1e40af;
 
-  --sl-color-white: #f5f0e8;
-  --sl-color-gray-1: #e7e2d9;
-  --sl-color-gray-2: #d6d0c4;
-  --sl-color-gray-3: #c9c2b8;
-  --sl-color-gray-4: #a8a29e;
-  --sl-color-gray-5: #78716c;
-  --sl-color-gray-6: #44403c;
-  --sl-color-gray-7: #292524;
-  --sl-color-black: #1c1917;
+  --sl-color-purple-low: #ede9fe;
+  --sl-color-purple: #6d28d9;
+  --sl-color-purple-high: #5b21b6;
+
+  --sl-color-orange-low: #fef3c7;
+  --sl-color-orange: #b45309;
+  --sl-color-orange-high: #92400e;
+
+  --sl-color-red-low: #fee2e2;
+  --sl-color-red: #b91c1c;
+  --sl-color-red-high: #991b1b;
+
+  --sl-color-green-low: #dcfce7;
+  --sl-color-green: #15803d;
+  --sl-color-green-high: #166534;
+}
+
+/* --------------------------------------------------------------------------
+   1. ember-charcoal (Default, Dark)
+   -------------------------------------------------------------------------- */
+:root,
+:root[data-vaelshell-theme="ember-charcoal"] {
+  color-scheme: dark;
+  --vs-canvas: #0c0b0a;
+  --vs-surface-1: #141210;
+  --vs-surface-2: #1e1b18;
+  --vs-surface-elevated: #141210;
+  --vs-surface-code: #141210;
+  --vs-border: #302b27;
+  --vs-btn-bg: #f59e0b;
+  --vs-btn-fg: #0c0b0a;
+  --vs-btn-border: #fbbf24;
+  --vs-btn-hover: #fbbf24;
+  --vs-swatch: #f59e0b;
+
+  --sl-color-black: #0c0b0a;
+  --sl-color-gray-6: #141210;
+  --sl-color-gray-5: #1e1b18;
+  --sl-color-gray-4: #5c534a;
+  --sl-color-gray-3: #b5aea4;
+  --sl-color-gray-2: #e3ddd4;
+  --sl-color-gray-1: #ece7df;
+  --sl-color-white: #f4f0ea;
+
+  --sl-color-accent-low: #2b1c08;
   --sl-color-accent: #f59e0b;
-  --sl-color-accent-low: #3a2f18;
   --sl-color-accent-high: #fbbf24;
-  --sl-color-bg: #1c1917;
-  --sl-color-bg-nav: #292524;
-  --sl-color-bg-sidebar: #292524;
-  --sl-color-hairline: #44403c;
-  --sl-color-hairline-light: #38342f;
-  --sl-color-hairline-gutter: #44403c;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
 }
 
+/* --------------------------------------------------------------------------
+   2. alabaster-amber (Light partner to ember-charcoal)
+   -------------------------------------------------------------------------- */
+:root[data-vaelshell-theme="alabaster-amber"],
+:root[data-vaelshell-theme="alabaster-amber"][data-theme="light"] {
+  color-scheme: light;
+  --vs-canvas: #faf8f5;
+  --vs-surface-1: #ffffff;
+  --vs-surface-2: #efece6;
+  --vs-surface-elevated: #ffffff;
+  --vs-surface-code: #efece6;
+  --vs-border: #d6d1c7;
+  --vs-btn-bg: #9a3412;
+  --vs-btn-fg: #ffffff;
+  --vs-btn-border: #7c2d12;
+  --vs-btn-hover: #7c2d12;
+  --vs-swatch: #b45309;
+
+  --sl-color-black: #faf8f5;
+  --sl-color-gray-7: #ffffff;
+  --sl-color-gray-6: #efece6;
+  --sl-color-gray-5: #d6d1c7;
+  --sl-color-gray-4: #8c8478;
+  --sl-color-gray-3: #57524b;
+  --sl-color-gray-2: #292521;
+  --sl-color-gray-1: #1f1c19;
+  --sl-color-white: #181614;
+
+  --sl-color-accent-low: #fbead2;
+  --sl-color-accent: #b45309;
+  --sl-color-accent-high: #9a3412;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   3. obsidian-amethyst (Dark)
+   -------------------------------------------------------------------------- */
+:root[data-vaelshell-theme="obsidian-amethyst"] {
+  color-scheme: dark;
+  --vs-canvas: #0b0912;
+  --vs-surface-1: #141020;
+  --vs-surface-2: #1e1830;
+  --vs-surface-elevated: #141020;
+  --vs-surface-code: #141020;
+  --vs-border: #33294d;
+  --vs-btn-bg: #7c3aed;
+  --vs-btn-fg: #ffffff;
+  --vs-btn-border: #9f67ff;
+  --vs-btn-hover: #6d28d9;
+  --vs-swatch: #c4b5fd;
+
+  --sl-color-black: #0b0912;
+  --sl-color-gray-6: #141020;
+  --sl-color-gray-5: #1e1830;
+  --sl-color-gray-4: #584980;
+  --sl-color-gray-3: #aca3c4;
+  --sl-color-gray-2: #ded9ee;
+  --sl-color-gray-1: #eae6f5;
+  --sl-color-white: #f2eff9;
+
+  --sl-color-accent-low: #251842;
+  --sl-color-accent: #7c3aed;
+  --sl-color-accent-high: #c4b5fd;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   4. midnight-cobalt (Dark)
+   -------------------------------------------------------------------------- */
+:root[data-vaelshell-theme="midnight-cobalt"] {
+  color-scheme: dark;
+  --vs-canvas: #0a0e17;
+  --vs-surface-1: #111726;
+  --vs-surface-2: #1a2338;
+  --vs-surface-elevated: #111726;
+  --vs-surface-code: #111726;
+  --vs-border: #2c3957;
+  --vs-btn-bg: #60a5fa;
+  --vs-btn-fg: #0a0e17;
+  --vs-btn-border: #7db4ff;
+  --vs-btn-hover: #7db4ff;
+  --vs-swatch: #60a5fa;
+
+  --sl-color-black: #0a0e17;
+  --sl-color-gray-6: #111726;
+  --sl-color-gray-5: #1a2338;
+  --sl-color-gray-4: #51638d;
+  --sl-color-gray-3: #9ca9c4;
+  --sl-color-gray-2: #d8e0f0;
+  --sl-color-gray-1: #e2e9f6;
+  --sl-color-white: #ecf1fa;
+
+  --sl-color-accent-low: #132345;
+  --sl-color-accent: #3b82f6;
+  --sl-color-accent-high: #7db4ff;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   5. nordic-slate (Light partner to midnight-cobalt)
+   -------------------------------------------------------------------------- */
+:root[data-vaelshell-theme="nordic-slate"],
+:root[data-vaelshell-theme="nordic-slate"][data-theme="light"] {
+  color-scheme: light;
+  --vs-canvas: #f5f7fa;
+  --vs-surface-1: #ffffff;
+  --vs-surface-2: #e9eef5;
+  --vs-surface-elevated: #ffffff;
+  --vs-surface-code: #e9eef5;
+  --vs-border: #cdd7e6;
+  --vs-btn-bg: #1d4ed8;
+  --vs-btn-fg: #ffffff;
+  --vs-btn-border: #1e40af;
+  --vs-btn-hover: #1e40af;
+  --vs-swatch: #1d4ed8;
+
+  --sl-color-black: #f5f7fa;
+  --sl-color-gray-7: #ffffff;
+  --sl-color-gray-6: #e9eef5;
+  --sl-color-gray-5: #cdd7e6;
+  --sl-color-gray-4: #8596b2;
+  --sl-color-gray-3: #4a5568;
+  --sl-color-gray-2: #1e2533;
+  --sl-color-gray-1: #161e2e;
+  --sl-color-white: #111827;
+
+  --sl-color-accent-low: #dbeafe;
+  --sl-color-accent: #1d4ed8;
+  --sl-color-accent-high: #1e40af;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   6. verdant-terminal (Dark)
+   -------------------------------------------------------------------------- */
+:root[data-vaelshell-theme="verdant-terminal"] {
+  color-scheme: dark;
+  --vs-canvas: #080d0b;
+  --vs-surface-1: #101915;
+  --vs-surface-2: #182620;
+  --vs-surface-elevated: #101915;
+  --vs-surface-code: #101915;
+  --vs-border: #284035;
+  --vs-btn-bg: #4ade80;
+  --vs-btn-fg: #080d0b;
+  --vs-btn-border: #6ee7a0;
+  --vs-btn-hover: #6ee7a0;
+  --vs-swatch: #4ade80;
+
+  --sl-color-black: #080d0b;
+  --sl-color-gray-6: #101915;
+  --sl-color-gray-5: #182620;
+  --sl-color-gray-4: #476e5c;
+  --sl-color-gray-3: #9ab2a6;
+  --sl-color-gray-2: #d7e7df;
+  --sl-color-gray-1: #e3efe8;
+  --sl-color-white: #edf5f0;
+
+  --sl-color-accent-low: #113221;
+  --sl-color-accent: #22c55e;
+  --sl-color-accent-high: #6ee7a0;
+
+  --sl-color-bg: var(--vs-canvas);
+  --sl-color-bg-nav: var(--vs-surface-1);
+  --sl-color-bg-sidebar: var(--vs-surface-1);
+  --sl-color-bg-inline-code: var(--vs-surface-2);
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-text-invert: var(--vs-btn-fg);
+  --sl-color-bg-accent: var(--vs-btn-bg);
+  --sl-color-hairline-light: var(--vs-border);
+  --sl-color-hairline: var(--vs-border);
+  --sl-color-hairline-shade: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   Global Shell: Header, Sidebars, Search, TOC
+   -------------------------------------------------------------------------- */
 body {
-  background-color: var(--vs-bg);
-  color: var(--vs-ink);
+  background: var(--vs-canvas);
+  color: var(--sl-color-text);
   letter-spacing: 0;
 }
 
-h1,
-h2,
-h3 {
-  letter-spacing: -0.01em;
-}
-
-a {
-  color: var(--vs-accent);
-  text-underline-offset: 0.15em;
-}
-
-a:hover {
-  color: var(--vs-accent-strong);
+header.header {
+  background: var(--vs-surface-1);
+  border-bottom: 1px solid var(--vs-border);
 }
 
 .site-title {
+  color: var(--sl-color-white);
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.sl-markdown-content :not(pre, .expressive-code) > code {
-  background-color: var(--vs-surface-raised);
-  border: 1px solid var(--vs-line);
+.social-icons::after {
+  border-inline-end: 1px solid var(--vs-border);
+}
+
+site-search button[data-open-modal] {
+  background: var(--vs-canvas);
+  border: 1px solid var(--vs-border);
+  border-radius: 0.45rem;
+  color: var(--sl-color-gray-3);
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: var(--sl-color-accent-high);
+  color: var(--sl-color-white);
+}
+
+site-search button > kbd {
+  background: var(--vs-surface-2);
+  border: 1px solid var(--vs-border);
+  color: var(--sl-color-gray-2);
+  font-family: var(--__sl-font-mono);
+}
+
+site-search dialog {
+  background: var(--vs-surface-1);
+  border: 1px solid var(--vs-border);
+  box-shadow: none;
+}
+
+site-search dialog::backdrop {
+  background-color: var(--vs-scrim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Keep theme controls reachable on mobile/tablet splash pages without a sidebar drawer. */
+@media (max-width: 49.99rem) {
+  :root:not([data-has-sidebar]) header.header .header {
+    gap: 0.5rem;
+  }
+
+  :root:not([data-has-sidebar]) header.header .right-group {
+    display: flex;
+    gap: 0.4rem;
+    flex-shrink: 0;
+  }
+
+  :root:not([data-has-sidebar]) header.header .social-icons {
+    display: none;
+  }
+
+  :root:not([data-has-sidebar]) header.header site-search button[data-open-modal] {
+    min-width: 0;
+    padding-inline: 0.45rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  :root:not([data-has-sidebar]) header.header .vsh-theme-select {
+    gap: 0.3rem;
+  }
+
+  :root:not([data-has-sidebar]) header.header .vsh-theme-label {
+    padding: 0.28rem 0.45rem;
+    gap: 0.35rem;
+  }
+
+  :root:not([data-has-sidebar]) header.header .vsh-theme-dropdown {
+    max-width: 6.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+nav.sidebar .sidebar-pane {
+  background: var(--vs-surface-1);
+  border-inline-end: 1px solid var(--vs-border);
+}
+
+.sidebar-content ul ul li {
+  border-inline-start: 1px solid var(--vs-border);
+}
+
+.sidebar-content a {
+  border-radius: 0.3rem;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sidebar-content a:hover:not([aria-current="page"]) {
+  background: var(--vs-surface-2);
+  color: var(--sl-color-white);
+}
+
+.sidebar-content [aria-current="page"],
+.sidebar-content [aria-current="page"]:hover,
+.sidebar-content [aria-current="page"]:focus {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-white);
+  border-inline-start: 2px solid var(--vs-btn-bg);
+  padding-inline-start: calc(var(--sl-sidebar-item-padding-inline) - 2px);
+  border-radius: 0 0.3rem 0.3rem 0;
+  font-weight: 600;
+}
+
+.right-sidebar {
+  border-inline-start: 1px solid var(--vs-border);
+}
+
+#starlight__on-this-page {
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+
+starlight-toc a {
+  color: var(--sl-color-gray-3);
   border-radius: 0.25rem;
-  padding: 0.1em 0.3em;
-  font-size: 0.9em;
+  transition: color 140ms ease, background-color 140ms ease;
 }
 
-.expressive-code pre {
-  background-color: var(--vs-code-bg);
-  border: 1px solid var(--vs-line);
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  line-height: 1.6;
+starlight-toc a:hover {
+  color: var(--sl-color-white);
 }
 
-.expressive-code code {
-  color: var(--vs-code-ink);
+starlight-toc a[aria-current="true"] {
+  color: var(--sl-color-accent-high);
+  background: var(--sl-color-accent-low);
+  font-weight: 600;
 }
 
-.sl-markdown-content blockquote {
-  border-inline-start: 3px solid var(--vs-accent);
-  background-color: var(--vs-surface);
-  padding: 0.25rem 1rem;
+/* --------------------------------------------------------------------------
+   Content Typography, Headings, and Links
+   -------------------------------------------------------------------------- */
+.sl-markdown-content :is(h1, h2, h3, h4):not(:where(.not-content *)) {
+  letter-spacing: -0.02em;
+  color: var(--sl-color-white);
 }
 
-.sl-markdown-content hr {
-  border-color: var(--vs-line);
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--vs-border);
 }
 
-.sl-markdown-content table {
-  border: 1px solid var(--vs-line);
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--sl-color-text-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
-.sl-markdown-content th {
-  background-color: var(--vs-surface-raised);
+.sl-markdown-content a:hover:not(:where(.not-content *)) {
+  color: var(--sl-color-white);
 }
 
-.card {
-  background-color: var(--vs-surface);
-  border: 1px solid var(--vs-line);
-  border-radius: 0.5rem;
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 3px solid var(--vs-btn-bg);
+  background: var(--vs-surface-1);
+  border-top: 1px solid var(--vs-border);
+  border-right: 1px solid var(--vs-border);
+  border-bottom: 1px solid var(--vs-border);
+  border-radius: 0 0.45rem 0.45rem 0;
+  padding: 0.35rem 1rem;
 }
 
-.card:hover {
-  border-color: var(--vs-accent);
+.sl-markdown-content hr:not(:where(.not-content *)) {
+  border-color: var(--vs-border);
+}
+
+/* --------------------------------------------------------------------------
+   Hero and CTA Buttons
+   -------------------------------------------------------------------------- */
+@media (min-width: 50rem) {
+  .hero:not(:has(> img, > .hero-html)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: clamp(2rem, 4vw, 3.25rem);
+  }
+
+  .hero:not(:has(> img, > .hero-html)) .copy > * {
+    max-width: 58ch;
+  }
+}
+
+.hero h1 {
+  letter-spacing: -0.03em;
+  color: var(--sl-color-white);
 }
 
 .hero[data-pagefind] h1 {
   max-width: 48rem;
 }
 
+.hero .tagline {
+  color: var(--sl-color-gray-2);
+  line-height: 1.5;
+}
+
+.hero .sl-link-button,
+.hero .action {
+  border-radius: 0.45rem;
+  font-weight: 600;
+  padding: 0.72rem 1.25rem;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.hero .sl-link-button.primary,
+.hero .action.primary {
+  background: var(--vs-btn-bg);
+  color: var(--vs-btn-fg);
+  border: 1px solid var(--vs-btn-border);
+}
+
+.hero .sl-link-button.primary:hover,
+.hero .action.primary:hover {
+  background: var(--vs-btn-hover);
+  border-color: var(--vs-btn-hover);
+  color: var(--vs-btn-fg);
+}
+
+.hero .sl-link-button.secondary,
+.hero .sl-link-button.minimal,
+.hero .action.secondary,
+.hero .action.minimal {
+  background: var(--vs-surface-1);
+  color: var(--sl-color-white);
+  border: 1px solid var(--vs-border);
+  padding-inline: 1.25rem;
+}
+
+.hero .sl-link-button.secondary:hover,
+.hero .sl-link-button.minimal:hover,
+.hero .action.secondary:hover,
+.hero .action.minimal:hover {
+  background: var(--vs-surface-2);
+  border-color: var(--sl-color-accent-high);
+  color: var(--sl-color-white);
+}
+
+/* --------------------------------------------------------------------------
+   Cards
+   -------------------------------------------------------------------------- */
+.sl-markdown-content .card {
+  background: var(--vs-surface-elevated);
+  border: 1px solid var(--vs-border);
+  border-top: 2px solid var(--vs-btn-bg);
+  border-radius: 0.5rem;
+  box-shadow: none;
+  padding: clamp(1.1rem, 2.2vw, 1.65rem);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.sl-markdown-content .card:hover {
+  border-color: var(--sl-color-accent-high);
+}
+
+.sl-markdown-content .card .title {
+  font-size: var(--sl-text-lg);
+  color: var(--sl-color-white);
+}
+
+.sl-markdown-content .card .icon {
+  border: 1px solid var(--vs-border);
+  background-color: var(--vs-surface-2);
+  color: var(--sl-color-accent-high);
+}
+
+.sl-markdown-content .card .body {
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------------------
+   Code Blocks and Inline Code
+   -------------------------------------------------------------------------- */
+.expressive-code .frame {
+  --ec-brdCol: var(--vs-border);
+  --ec-brdRad: 0.45rem;
+  --ec-frm-edBg: var(--vs-surface-code);
+  --ec-frm-trmBg: var(--vs-surface-code);
+  --ec-frm-edActTabBg: var(--vs-surface-code);
+  --ec-frm-edActTabFg: var(--sl-color-white);
+  --ec-frm-edActTabIndTopCol: var(--vs-btn-bg);
+  --ec-frm-edTabBarBg: var(--vs-surface-1);
+  --ec-frm-edTabBarBrdCol: transparent;
+  --ec-frm-edTabBarBrdBtmCol: var(--vs-border);
+  --ec-frm-trmTtbBg: var(--vs-surface-2);
+  --ec-frm-trmTtbFg: var(--sl-color-gray-2);
+  --ec-frm-trmTtbBrdBtmCol: var(--vs-border);
+  --ec-frm-inlBtnFg: var(--sl-color-gray-2);
+  --ec-frm-inlBtnBrd: var(--vs-border);
+  --code-background: var(--vs-surface-code);
+  background: var(--vs-surface-code);
+  border: 1px solid var(--vs-border);
+  border-radius: 0.45rem;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.expressive-code .frame.is-terminal .header,
+.expressive-code .frame.has-title:not(.is-terminal) .header::before {
+  border: 0;
+}
+
+/* Reserve a right-hand gutter outside the scrollable <pre> so .copy never overlaps code. */
+.expressive-code .frame > pre {
+  background: var(--vs-surface-code);
+  border: 0;
+  border-radius: 0;
+  margin-inline-end: 3.25rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.expressive-code .ec-line .gutter {
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content :not(pre, .expressive-code) > code:not(:where(.not-content *)) {
+  background: var(--vs-surface-2);
+  color: var(--sl-color-white);
+  border: 1px solid var(--vs-border);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+  font-size: 0.9em;
+  font-family: var(--__sl-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   Asides, Tabs, Tables, Pagination, and Selection
+   -------------------------------------------------------------------------- */
+.sl-markdown-content .starlight-aside {
+  border-top: 1px solid var(--vs-border);
+  border-right: 1px solid var(--vs-border);
+  border-bottom: 1px solid var(--vs-border);
+  border-inline-start: 3px solid var(--sl-color-asides-border);
+  border-radius: 0 0.45rem 0.45rem 0;
+  color: var(--sl-color-gray-1);
+}
+
+starlight-tabs [role="tablist"] {
+  border-bottom: 1px solid var(--vs-border);
+  gap: 0.25rem;
+}
+
+starlight-tabs .tab > [role="tab"] {
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  color: var(--sl-color-gray-3);
+  font-weight: 500;
+  padding: 0.45rem 1rem;
+  margin-bottom: -1px;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+starlight-tabs .tab > [role="tab"]:hover {
+  color: var(--sl-color-white);
+}
+
+starlight-tabs .tab > [role="tab"][aria-selected="true"] {
+  color: var(--sl-color-white);
+  border-bottom-color: var(--vs-btn-bg);
+  font-weight: 600;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--vs-border);
+  border-radius: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content thead th:first-child:not(:where(.not-content *)) {
+  border-start-start-radius: calc(0.45rem - 1px);
+}
+
+.sl-markdown-content thead th:last-child:not(:where(.not-content *)) {
+  border-start-end-radius: calc(0.45rem - 1px);
+}
+
+.sl-markdown-content tbody tr:last-child td:first-child:not(:where(.not-content *)) {
+  border-end-start-radius: calc(0.45rem - 1px);
+}
+
+.sl-markdown-content tbody tr:last-child td:last-child:not(:where(.not-content *)) {
+  border-end-end-radius: calc(0.45rem - 1px);
+}
+
+.sl-markdown-content thead th:not(:where(.not-content *)) {
+  background: var(--vs-surface-2);
+  color: var(--sl-color-white);
+  font-weight: 600;
+  font-size: var(--sl-text-sm);
+  border-bottom: 1px solid var(--vs-border);
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)),
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)),
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding: 0.62rem 0.85rem;
+  border-bottom: 1px solid var(--vs-border);
+}
+
+.sl-markdown-content tbody tr:nth-child(even) td:not(:where(.not-content *)) {
+  background: var(--vs-surface-1);
+}
+
+.sl-markdown-content tbody tr:last-child td:not(:where(.not-content *)) {
+  border-bottom: 0;
+}
+
+.pagination-links a {
+  background: var(--vs-surface-1);
+  border: 1px solid var(--vs-border);
+  border-radius: 0.45rem;
+  box-shadow: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.pagination-links a:hover {
+  background: var(--vs-surface-2);
+  border-color: var(--sl-color-accent-high);
+}
+
 ::selection {
-  background-color: var(--vs-accent-soft);
+  background-color: var(--sl-color-accent-low);
+  color: var(--sl-color-white);
 }
