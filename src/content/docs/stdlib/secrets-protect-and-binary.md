@@ -140,7 +140,7 @@ MY3="vsh:enc:v1:<raw-base64-vshp>"
   already-encrypted envelope without re-encrypting; malformed values fail with
   `dotenv: invalid encrypted secret for '<KEY>' (expected base64 VSHP envelope)`.
 
-In `dotenv-parse` both directives yield masked `secret` values, and `dotenv-stringify` emits a
+In `dotenv-parse` both directives yield masked `secret` values, and `dotenv-emit` emits a
 secret wrapping `vsh:enc:v1:<base64>` back as `# vaelenv:encrypted secret` plus the raw base64, so
 encrypted `.env` files round-trip.
 
