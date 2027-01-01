@@ -24,6 +24,72 @@ GNU Nano is highlighting-only (and the installer's Visual Studio copy is too —
 VSIX gives `vsh lsp`); the other packages wire up `vsh lsp` (where the editor has an LSP
 client, or an optional LSP plugin you add yourself, as with classic Vim).
 
+## Host-app LSP packs (`vsh-host.json`)
+
+Host applications that embed VaelShell — such as `vaelget`, `vaelhearth`, and `vaelflow` —
+ship a `vsh-host.json` pack declaring the files they own, the ambient globals they inject
+(e.g. `$ctx`), and stub sources for any virtual modules. `vsh lsp` auto-discovers these packs,
+so all fourteen editor integrations automatically get diagnostics, completions, and hover for
+host files with zero per-editor duplication: embedders never edit an editor plugin; they just
+ship (or install) a pack.
+
+Discovery paths, highest precedence first:
+
+- **Workspace-local:** `<workspace>/.vael/lsp-hosts/<app>/vsh-host.json` — overrides any
+  user-wide pack with the same `app` name. The workspace root comes from the LSP
+  `rootUri`, `rootPath`, or `workspaceFolders[0].uri`, in that order.
+- **User-wide:** `$XDG_DATA_HOME/vael/lsp-hosts/<app>/vsh-host.json` (default
+  `~/.local/share/vael/lsp-hosts/<app>/vsh-host.json` on Linux/macOS;
+  `%LOCALAPPDATA%\vael\lsp-hosts\<app>\vsh-host.json` on Windows).
+
+A minimal pack is just `app`, activation `files` globs, and `globals`:
+
+```json
+{
+  "app": "vaelget",
+  "files": ["vpkg.{vsh,vash}", "vaelenv.{vsh,vash}", ".vaelenv.{vsh,vash}", "scripts/{install,uninstall}.{vsh,vash}"],
+  "globals": ["ctx"]
+}
+```
+
+`files` entries are matched case-insensitively and support brace expansion and wildcards.
+`globals` may also be a typed map whose entries carry hover docs and nested `fields`, which
+enables `$ctx.<field>` completions and hover docs (and suppresses undefined-variable
+diagnostics for the declared names):
+
+```json
+{
+  "globals": {
+    "ctx": {
+      "doc": "Vaelget package-build context injected by the host.",
+      "fields": {
+        "name": { "doc": "Name of the package being built." },
+        "version": { "doc": "Version of the package being built." }
+      }
+    }
+  }
+}
+```
+
+`virtual_modules` maps a module name to one of three stub forms — a relative `.vsh` stub
+path (traversal-checked under the pack directory), inline source, or a declarative
+`doc`/`functions` description:
+
+```json
+{
+  "virtual_modules": {
+    "vaelget/config": "stubs/config.vsh",
+    "vaelget/inline": { "source": "export fn define-config(cfg) {\n  $cfg\n}\n" },
+    "vaelget/api": {
+      "doc": "Vaelget package-definition API.",
+      "functions": [
+        { "name": "define-config", "signature": "fn define-config(cfg)", "doc": "Declare a Vaelget package manifest." }
+      ]
+    }
+  }
+}
+```
+
 ## Standalone repos & git submodules
 
 Eight of the editor packages live in standalone `vaelworks/*` repositories and are vendored
